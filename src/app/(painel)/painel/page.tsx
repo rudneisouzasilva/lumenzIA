@@ -634,10 +634,15 @@ function ConnectionsCard({
           status={agenda}
         />
       </ul>
-      {active && anyConnected && (
+      {anyConnected && (
         <p className="mt-3 text-xs text-muted-foreground">
-          Pausando um canal, as mensagens dele continuam chegando na caixa de
-          entrada para a equipe responder.
+          Com a assistente pausada (em tudo ou só num canal), as mensagens
+          continuam chegando em Conversas como “Com a equipe” e{" "}
+          <strong className="font-medium text-foreground">
+            ficam com a equipe mesmo depois de religar
+          </strong>
+          . Para a IA voltar a responder uma delas, abra a conversa e clique em
+          “Devolver para a IA”.
         </p>
       )}
     </PanelCard>

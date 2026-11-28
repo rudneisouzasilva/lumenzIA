@@ -45,6 +45,12 @@ export function AssistantToggle({
               value
                 ? `Assistente ligada: ela já responde ${where}.`
                 : `Assistente pausada ${where}. A equipe responde manualmente.`,
+              {
+                description: value
+                  ? "Conversas que estão “Com a equipe” continuam com a equipe. Para devolver uma à IA, abra a conversa e clique em “Devolver para a IA”."
+                  : "As mensagens que chegarem agora ficam com a equipe, mesmo depois de religar a assistente.",
+                duration: 8000,
+              },
             );
         })
       }
