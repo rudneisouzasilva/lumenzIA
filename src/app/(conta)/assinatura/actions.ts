@@ -17,6 +17,7 @@ import {
 import {
   getClinicSubscriptions,
   getMyClinic,
+  findScheduledResume,
   pickActiveSubscription,
 } from "@/lib/billing/subscription";
 import { formatDate } from "@/lib/format";
@@ -67,7 +68,22 @@ async function createPendingSubscription(planCode: string) {
   // crédito (apply_subscription_payment).
   const subs = await getClinicSubscriptions(supabase, clinic.id);
   const paid = pickActiveSubscription(subs.filter((s) => !s.is_grant));
-  if (paid) {
+  // Quem cancelou a renovação pode voltar a assinar qualquer plano: a cobrança só volta quando o
+  // período já pago termina (um dia antes, para o acesso não parar enquanto a cobrança processa).
+  const resumeFrom =
+    paid?.status === "cancelled" && paid.current_period_end
+      ? new Date(Date.parse(paid.current_period_end) - 86_400_000)
+      : null;
+  const startDate =
+    resumeFrom && resumeFrom.getTime() > Date.now()
+      ? resumeFrom.toISOString()
+      : null;
+  if (startDate && findScheduledResume(subs, paid!.id)) {
+    return {
+      error: fail("A renovação já foi reativada. Ela aparece nesta página."),
+    };
+  }
+  if (paid && paid.status !== "cancelled") {
     const { data: current } = await supabase
       .from("plans")
       .select("price_cents")
@@ -100,7 +116,10 @@ async function createPendingSubscription(planCode: string) {
     plan,
     admin,
     subscriptionId: sub.id,
-    returnPath: `/pagamento?assinatura=${sub.id}`,
+    startDate,
+    returnPath: startDate
+      ? "/assinatura?renovacao=reativada"
+      : `/pagamento?assinatura=${sub.id}`,
   };
 }
 
@@ -111,8 +130,17 @@ async function createPendingSubscription(planCode: string) {
 export async function startCheckout(planCode: string): Promise<FormResult> {
   const ctx = await createPendingSubscription(planCode);
   if ("error" in ctx) return ctx.error!;
-  const { mode, user, plan, admin, subscriptionId, returnPath } = ctx;
-  if (mode === "mock") redirect(returnPath);
+  const { mode, user, plan, admin, subscriptionId, startDate, returnPath } =
+    ctx;
+  if (mode === "mock") {
+    // Modo de teste: a renovação fica marcada, sem cobrança nenhuma.
+    if (startDate)
+      await admin
+        .from("subscriptions")
+        .update({ status: "authorized" })
+        .eq("id", subscriptionId);
+    redirect(returnPath);
+  }
 
   let initPoint: string;
   try {
@@ -122,6 +150,7 @@ export async function startCheckout(planCode: string): Promise<FormResult> {
       priceCents: plan.price_cents,
       payerEmail: user.email!,
       backUrl: `${await getAppUrl()}${returnPath}`,
+      startDate,
     });
     await admin
       .from("subscriptions")
@@ -160,7 +189,7 @@ export async function subscribeWithCard(input: unknown): Promise<FormResult> {
   const v = parsed.data;
   const ctx = await createPendingSubscription(v.planCode);
   if ("error" in ctx) return ctx.error!;
-  const { mode, plan, admin, subscriptionId, returnPath } = ctx;
+  const { mode, plan, admin, subscriptionId, startDate, returnPath } = ctx;
   if (mode !== "mercadopago") redirect(returnPath);
 
   try {
@@ -171,6 +200,7 @@ export async function subscribeWithCard(input: unknown): Promise<FormResult> {
       payerEmail: v.email,
       backUrl: `${await getAppUrl()}${returnPath}`,
       cardTokenId: v.token,
+      startDate,
     });
     await admin
       .from("subscriptions")

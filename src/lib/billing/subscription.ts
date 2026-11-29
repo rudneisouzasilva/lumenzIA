@@ -95,6 +95,23 @@ export function pickActiveSubscription(subs: SubscriptionRow[]) {
   );
 }
 
+/**
+ * Renovação reativada por quem tinha cancelado: assinatura nova, autorizada, cuja primeira
+ * cobrança só sai quando o período pago atual (`currentId`) termina.
+ */
+export function findScheduledResume(
+  subs: SubscriptionRow[],
+  currentId: string,
+) {
+  return subs.find(
+    (s) =>
+      s.id !== currentId &&
+      !s.is_grant &&
+      s.status === "authorized" &&
+      !s.current_period_end,
+  );
+}
+
 /** Assinatura iniciada nas últimas 24 horas que ainda espera o primeiro pagamento. */
 export function findRecentPending(subs: SubscriptionRow[], now = Date.now()) {
   return subs.find(

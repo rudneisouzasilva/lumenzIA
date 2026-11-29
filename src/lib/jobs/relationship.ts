@@ -192,6 +192,17 @@ async function sendFeedback(
   return sent;
 }
 
+/**
+ * Dias (MM-DD) cujos aniversários caem hoje. Quem nasceu em 29/02 comemora em 01/03 nos anos que
+ * não são bissextos (como conta o Código Civil, art. 132, § 3º).
+ */
+export function birthdayKeys(today: string) {
+  const year = Number(today.slice(0, 4));
+  const day = today.slice(5);
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return day === "03-01" && !leap ? [day, "02-29"] : [day];
+}
+
 async function sendBirthdays(
   admin: Admin,
   clinic: { id: string; name: string; birthday_message: string },
@@ -201,18 +212,22 @@ async function sendBirthdays(
 ) {
   const today = isoDateInBrasilia();
   const year = Number(today.slice(0, 4));
-  const { data: contacts } = await admin
-    .from("contacts")
-    .select("id, phone, name, whatsapp_name, birthday_sent_year")
-    .eq("clinic_id", clinic.id)
-    .is("opted_out_at", null)
-    .not("phone", "is", null)
-    .like("patient_data->>data_nascimento", `%-${today.slice(5)}`)
-    .limit(200)
-    .throwOnError();
+  const contacts = [];
+  for (const day of birthdayKeys(today)) {
+    const { data } = await admin
+      .from("contacts")
+      .select("id, phone, name, whatsapp_name, birthday_sent_year")
+      .eq("clinic_id", clinic.id)
+      .is("opted_out_at", null)
+      .not("phone", "is", null)
+      .like("patient_data->>data_nascimento", `%-${day}`)
+      .limit(200)
+      .throwOnError();
+    contacts.push(...data);
+  }
 
   let sent = 0;
-  for (const c of contacts ?? []) {
+  for (const c of contacts) {
     if (!hasTime()) break;
     if (c.birthday_sent_year === year || !c.phone) continue;
     const { data: claimed } = await admin

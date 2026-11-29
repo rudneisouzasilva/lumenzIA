@@ -24,7 +24,7 @@ const ANSWER_DAYS = 3;
 export async function handleFeedbackReply(
   admin: Admin,
   clinicId: string,
-  sender: Sender,
+  sender: Sender | null,
   conversationId: number,
   from: string,
   body: string,
@@ -74,6 +74,8 @@ export async function handleFeedbackReply(
         ? `Que bom saber! Obrigada pela nota ${score}. 💜 Se puder, deixe sua avaliação no Google, leva menos de um minuto e ajuda muito a clínica: ${clinic.google_review_url}`
         : `Que bom saber! Obrigada pela nota ${score}. 💜`
       : `Obrigada por avisar, e sentimos muito que não foi como você esperava. Vou chamar a equipe para conversar com você.`;
+  // Sem WhatsApp conectado a nota fica gravada, só sem a resposta.
+  if (!sender) return score;
   await sendText(sender, from, text);
   await admin
     .from("messages")

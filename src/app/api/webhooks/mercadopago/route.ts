@@ -6,6 +6,7 @@ import {
   cancelPreapproval,
   getAuthorizedPayment,
   getPreapproval,
+  refundPayment,
   isValidWebhookSignature,
 } from "@/lib/billing/mercadopago";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -126,13 +127,13 @@ async function applyAuthorizedPayment(authorizedPaymentId: string) {
   const admin = createAdminClient();
   const { data: sub } = await admin
     .from("subscriptions")
-    .select("id")
+    .select("id, clinic_id, replaced_by, mp_preapproval_id")
     .eq("mp_preapproval_id", payment.preapproval_id)
     .maybeSingle()
     .throwOnError();
   if (!sub) return; // assinatura de outro ambiente: ignora
 
-  await admin
+  const { data: isNew } = await admin
     .rpc("apply_subscription_payment", {
       p_subscription_id: sub.id,
       p_provider_payment_id: providerPaymentId,
@@ -140,7 +141,70 @@ async function applyAuthorizedPayment(authorizedPaymentId: string) {
       p_approved: approved,
     })
     .throwOnError();
+  if (approved && sub.replaced_by) {
+    // O plano antigo cobrou depois da troca para um plano maior: o pagamento volta sozinho para
+    // o cartão. Se o Mercado Pago não devolver, vira dias a mais no plano novo.
+    if (isNew && attempt?.id)
+      await settleReplacedCharge(admin, {
+        paymentId: String(attempt.id),
+        amountCents: Math.round((payment.transaction_amount ?? 0) * 100),
+        newSubscriptionId: sub.replaced_by,
+        clinicId: sub.clinic_id,
+      });
+    await cancelReplacedCharges(admin, sub.replaced_by);
+    return;
+  }
   if (approved) await cancelReplacedCharges(admin, sub.id);
+}
+
+/**
+ * Cobrança do plano antigo que chegou depois da troca: devolve ao cartão; se o Mercado Pago
+ * recusar a devolução, o valor vira dias a mais na assinatura nova (na proporção do preço).
+ */
+async function settleReplacedCharge(
+  admin: ReturnType<typeof createAdminClient>,
+  input: {
+    paymentId: string;
+    amountCents: number;
+    newSubscriptionId: string;
+    clinicId: string;
+  },
+) {
+  try {
+    await refundPayment(input.paymentId);
+    await admin
+      .from("payments")
+      .update({ status: "refunded" })
+      .eq("provider_payment_id", input.paymentId)
+      .throwOnError();
+    return;
+  } catch (e) {
+    console.error("[mp] devolução:", (e as Error).message);
+  }
+  const { data: next } = await admin
+    .from("subscriptions")
+    .select("current_period_end, plans(price_cents)")
+    .eq("id", input.newSubscriptionId)
+    .maybeSingle()
+    .throwOnError();
+  const price = next?.plans?.price_cents ?? 0;
+  if (!next?.current_period_end || price <= 0) return;
+  const extraMs = (input.amountCents / price) * 30 * 86_400_000;
+  await admin
+    .from("subscriptions")
+    .update({
+      current_period_end: new Date(
+        Date.parse(next.current_period_end) + extraMs,
+      ).toISOString(),
+    })
+    .eq("id", input.newSubscriptionId)
+    .throwOnError();
+  await alertAdmins({
+    kind: "pagamento",
+    scope: "troca-de-plano",
+    clinicId: input.clinicId,
+    detail: `O plano antigo cobrou depois da troca e o Mercado Pago não aceitou devolver (${input.paymentId}). O valor virou ${Math.round(extraMs / 86_400_000)} dias a mais no plano novo. Nada a fazer.`,
+  });
 }
 
 /**

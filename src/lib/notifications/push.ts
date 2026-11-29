@@ -73,7 +73,7 @@ export async function pushToClinic(
           await webpush.sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
             payload,
-            { TTL: 3600, urgency: "high" },
+            { TTL: 3600, urgency: "high", timeout: 5000 },
           );
         } catch (e) {
           const status = (e as { statusCode?: number }).statusCode;
