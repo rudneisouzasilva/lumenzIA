@@ -9,6 +9,7 @@ import {
   ProfileForm,
 } from "@/components/painel/account-forms";
 import { PageHeader, PanelCard, PanelSkeleton } from "@/components/painel/page";
+import { WeeklySummaryToggle } from "@/components/painel/weekly-summary-toggle";
 import { formatDate } from "@/lib/format";
 import { getPanelContext } from "@/lib/painel/context";
 
@@ -39,7 +40,7 @@ async function Account() {
       .single(),
     supabase
       .from("clinic_members")
-      .select("user_id, role, profiles(full_name)")
+      .select("user_id, role, weekly_summary, profiles(full_name)")
       .eq("clinic_id", clinic.id)
       .order("created_at"),
   ]);
@@ -100,6 +101,24 @@ async function Account() {
           </ul>
         </div>
       </PanelCard>
+
+      {clinic.role === "owner" && (
+        <PanelCard title="Resumo semanal">
+          <div className="flex items-start justify-between gap-4">
+            <p className="text-sm text-muted-foreground">
+              Toda segunda de manhã, um e-mail para {user.email} com a semana da
+              clínica: conversas, agendamentos feitos pela assistente, quem
+              pediu atendimento e quem vale a pena retomar.
+            </p>
+            <WeeklySummaryToggle
+              on={
+                members?.find((m) => m.user_id === user.id)?.weekly_summary ??
+                true
+              }
+            />
+          </div>
+        </PanelCard>
+      )}
 
       <PanelCard title="Trocar senha">
         <PasswordForm />

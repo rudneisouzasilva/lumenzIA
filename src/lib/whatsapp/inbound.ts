@@ -280,7 +280,45 @@ export async function subscriptionWithQuota(
     );
     return null; // cota do ciclo acabou: só volta a responder na renovação
   }
+  const quota = sub.plans?.message_quota ?? 0;
+  if (
+    !sub.quota_warning_sent_at &&
+    sub.messages_used_this_period >= Math.ceil(quota * QUOTA_WARNING_SHARE)
+  ) {
+    await notifyQuotaWarning(admin, clinicId, alertSender, sub).catch((e) =>
+      console.error("[whatsapp] aviso de 80% da cota:", (e as Error).message),
+    );
+  }
   return sub.id;
+}
+
+/** A partir de quanto da cota usada a equipe recebe o aviso para trocar de plano a tempo. */
+const QUOTA_WARNING_SHARE = 0.8;
+
+/** Avisa a equipe uma vez por ciclo que a cota está quase no fim, com o caminho para trocar de plano. */
+async function notifyQuotaWarning(
+  admin: Admin,
+  clinicId: string,
+  sender: Sender | null,
+  sub: SubscriptionRow,
+) {
+  const { data: claimed } = await admin
+    .from("subscriptions")
+    .update({ quota_warning_sent_at: new Date().toISOString() })
+    .eq("id", sub.id)
+    .is("quota_warning_sent_at", null)
+    .select("id")
+    .throwOnError();
+  if (!claimed?.length) return;
+  const quota = sub.plans?.message_quota ?? 0;
+  const left = Math.max(0, quota - sub.messages_used_this_period);
+  await notifyStaff(admin, clinicId, sender, {
+    title: "80% das mensagens do plano usadas",
+    params: [
+      "80% das mensagens do plano usadas",
+      `Faltam ${left.toLocaleString("pt-BR")} respostas da IA neste ciclo. Para não parar, troque de plano em Assinatura no painel`,
+    ],
+  });
 }
 
 /** A cota conta as respostas da IA, não as mensagens recebidas. */

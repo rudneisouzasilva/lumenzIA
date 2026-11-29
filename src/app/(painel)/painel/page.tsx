@@ -44,6 +44,9 @@ export default function OverviewPage({ searchParams }: PageProps<"/painel">) {
       <Suspense fallback={null}>
         <DeniedNotice searchParams={searchParams} />
       </Suspense>
+      <Suspense fallback={null}>
+        <QuotaNotice />
+      </Suspense>
       <PageHeader
         icon={LayoutDashboard}
         title="Início"
@@ -70,6 +73,55 @@ async function TestButton() {
         Testar assistente
       </Link>
     </Button>
+  );
+}
+
+/**
+ * Cota do plano quase no fim (80%) ou acabada: a dona vê o caminho para trocar de plano antes que a
+ * assistente pare; a equipe vê o aviso para chamar a dona.
+ */
+async function QuotaNotice() {
+  const { clinic, subscription } = await getPanelContext();
+  const quota = subscription.plans?.message_quota ?? 0;
+  const used = subscription.messages_used_this_period;
+  if (!quota || used < Math.ceil(quota * 0.8)) return null;
+  const over = used >= quota;
+  const percent = Math.min(100, Math.round((used / quota) * 100));
+  const owner = clinic.role === "owner";
+  return (
+    <div
+      role="status"
+      className={cn(
+        "mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4 text-sm",
+        over
+          ? "border-destructive/30 bg-destructive/5"
+          : "border-glow/30 bg-glow/5",
+      )}
+    >
+      <div>
+        <p className="font-medium">
+          {over
+            ? "As mensagens do plano acabaram neste ciclo"
+            : `${percent}% das mensagens do plano já foram usadas`}
+        </p>
+        <p className="mt-0.5 text-muted-foreground">
+          {over
+            ? "A assistente parou de responder sozinha; as conversas continuam chegando para a equipe."
+            : `Faltam ${(quota - used).toLocaleString("pt-BR")} respostas da IA até a renovação.`}{" "}
+          {owner
+            ? "Com um plano maior, ela continua respondendo na hora."
+            : "Avise a dona da conta para trocar de plano."}
+        </p>
+      </div>
+      {owner && (
+        <Button asChild size="sm">
+          <Link href="/assinatura#trocar-plano">
+            Trocar de plano
+            <ArrowRight />
+          </Link>
+        </Button>
+      )}
+    </div>
   );
 }
 

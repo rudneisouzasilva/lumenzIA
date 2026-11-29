@@ -29,6 +29,9 @@ const TITLES: Record<AlertKind, string> = {
   pagamento: "Aviso de pagamento não processado",
 };
 
+/** Quantas repetições do mesmo problema entram no histórico dentro de uma janela. */
+const LOG_PER_WINDOW = 20;
+
 /** Quanto esperar antes de mandar de novo o mesmo problema. */
 const WINDOW_MINUTES: Record<AlertKind, number> = {
   ia: 60,
@@ -69,8 +72,6 @@ export async function alertAdmins({
   try {
     if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production")
       return; // prévias da Vercel não mandam e-mail
-    if (!emailConfigured()) return;
-
     const admin = createAdminClient();
     const key = [kind, scope, clinicId].filter(Boolean).join(":");
     const { data: claim, error } = await admin
@@ -84,7 +85,21 @@ export async function alertAdmins({
       console.error("[avisos] controle de repetição:", error.message);
       return;
     }
-    if (!claim?.should_send) return;
+    const emailed = Boolean(claim?.should_send) && emailConfigured();
+
+    // Histórico em /admin/avisos. Uma enxurrada do mesmo problema guarda só as primeiras
+    // ocorrências de cada janela (a contagem completa vai no próximo e-mail).
+    if (claim?.should_send || (claim?.repeats ?? 0) <= LOG_PER_WINDOW) {
+      const { error: logError } = await admin.from("system_alert_log").insert({
+        kind,
+        scope: scope ?? "",
+        clinic_id: clinicId ?? null,
+        detail: detail.slice(0, 500),
+        emailed,
+      });
+      if (logError) console.error("[avisos] histórico:", logError.message);
+    }
+    if (!emailed || !claim) return;
 
     const recipients = await alertRecipients(admin);
     if (!recipients.length) return;

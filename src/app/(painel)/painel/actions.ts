@@ -7,6 +7,7 @@ import { z } from "zod";
 import { resetPasswordSchema, type FormResult } from "@/lib/auth/validation";
 import type { Area } from "@/lib/painel/areas";
 import { getActionContext } from "@/lib/painel/context";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 import {
   clinicNameSchema,
@@ -475,5 +476,23 @@ export async function changePassword(input: unknown): Promise<FormResult> {
       );
     return saveError("senha", `${error.code} ${error.message}`);
   }
+  return { ok: true };
+}
+
+/** A dona escolhe se recebe o resumo semanal da clínica por e-mail (toda segunda de manhã). */
+export async function setWeeklySummary(on: boolean): Promise<FormResult> {
+  const ctx = await getActionContext("owner");
+  if ("error" in ctx) return fail(ctx.error);
+  // Cada pessoa só muda a própria escolha; a tabela de membros não aceita escrita do navegador.
+  const { error } = await createAdminClient()
+    .from("clinic_members")
+    .update({ weekly_summary: Boolean(on) })
+    .eq("clinic_id", ctx.clinic.id)
+    .eq("user_id", ctx.user.id);
+  if (error) {
+    console.error("[painel] resumo semanal:", error.message);
+    return fail("Não foi possível salvar. Tente de novo.");
+  }
+  refresh();
   return { ok: true };
 }

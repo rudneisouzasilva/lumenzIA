@@ -30,6 +30,7 @@ import { formatDate } from "@/lib/format";
 import { whatsappLink } from "@/lib/site";
 
 import { CancelRenewalButton } from "./cancel-renewal-button";
+import { ChangePlan } from "./change-plan";
 import { PlanPicker } from "./plan-picker";
 
 export const metadata: Metadata = { title: "Assinatura" };
@@ -92,6 +93,23 @@ async function SubscriptionView({
   const active = pickActiveSubscription(subs);
   const pending = active ? undefined : findRecentPending(subs);
   const isOwner = clinic.role === "owner";
+  const canChangePlan =
+    mode &&
+    isOwner &&
+    active &&
+    !active.is_grant &&
+    active.status !== "cancelled" &&
+    !isInGracePeriod(active);
+  const nextPlanCode =
+    canChangePlan && active.next_plan_id
+      ? ((
+          await supabase
+            .from("plans")
+            .select("code")
+            .eq("id", active.next_plan_id)
+            .maybeSingle()
+        ).data?.code ?? null)
+      : null;
 
   return (
     <div className="space-y-10">
@@ -124,8 +142,20 @@ async function SubscriptionView({
           }
         />
       )}
+      {canChangePlan && active.plans && (
+        <ChangePlan
+          plans={plans}
+          currentCode={active.plans.code}
+          nextCode={nextPlanCode}
+          renewal={formatDate(active.current_period_end!)}
+          remainingDays={remainingDays(active.current_period_end)}
+          testMode={mode === "mock"}
+          cardPublicKey={mode === "mercadopago" ? getMpPublicKey() : null}
+          payerEmail={user.email ?? ""}
+        />
+      )}
       {active?.is_grant && mode && isOwner && (
-        <div className="space-y-4">
+        <div id="trocar-plano" className="scroll-mt-24 space-y-4">
           <div>
             <h2 className="font-display text-xl font-semibold">
               Quer continuar depois do período liberado?
@@ -188,6 +218,12 @@ async function SubscriptionView({
       )}
     </div>
   );
+}
+
+/** Dias que faltam no período pago (fora do componente: o horário de agora não é renderização). */
+function remainingDays(periodEnd: string | null) {
+  if (!periodEnd) return 0;
+  return Math.max(0, (Date.parse(periodEnd) - Date.now()) / 86_400_000);
 }
 
 function ActiveSubscription({

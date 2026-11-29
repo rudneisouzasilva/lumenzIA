@@ -346,6 +346,36 @@ export type Database = {
           },
         ];
       };
+      clinic_admin_notes: {
+        Row: {
+          clinic_id: string;
+          note: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          clinic_id: string;
+          note?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          clinic_id?: string;
+          note?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "clinic_admin_notes_clinic_id_fkey";
+            columns: ["clinic_id"];
+            isOneToOne: true;
+            referencedRelation: "clinics";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       clinic_members: {
         Row: {
           clinic_id: string;
@@ -353,6 +383,7 @@ export type Database = {
           permissions: string[] | null;
           role: Database["public"]["Enums"]["member_role"];
           user_id: string;
+          weekly_summary: boolean;
         };
         ComputedFields: never;
         Insert: {
@@ -361,6 +392,7 @@ export type Database = {
           permissions?: string[] | null;
           role?: Database["public"]["Enums"]["member_role"];
           user_id: string;
+          weekly_summary?: boolean;
         };
         Update: {
           clinic_id?: string;
@@ -368,6 +400,7 @@ export type Database = {
           permissions?: string[] | null;
           role?: Database["public"]["Enums"]["member_role"];
           user_id?: string;
+          weekly_summary?: boolean;
         };
         Relationships: [
           {
@@ -1670,7 +1703,10 @@ export type Database = {
           messages_used_this_period: number;
           mp_preapproval_id: string | null;
           plan_id: number;
+          next_plan_id: number | null;
+          replaced_by: string | null;
           quota_alert_sent_at: string | null;
+          quota_warning_sent_at: string | null;
           status: Database["public"]["Enums"]["subscription_status"];
           updated_at: string;
         };
@@ -1688,7 +1724,10 @@ export type Database = {
           messages_used_this_period?: number;
           mp_preapproval_id?: string | null;
           plan_id: number;
+          next_plan_id?: number | null;
+          replaced_by?: string | null;
           quota_alert_sent_at?: string | null;
+          quota_warning_sent_at?: string | null;
           status?: Database["public"]["Enums"]["subscription_status"];
           updated_at?: string;
         };
@@ -1705,7 +1744,10 @@ export type Database = {
           messages_used_this_period?: number;
           mp_preapproval_id?: string | null;
           plan_id?: number;
+          next_plan_id?: number | null;
+          replaced_by?: string | null;
           quota_alert_sent_at?: string | null;
+          quota_warning_sent_at?: string | null;
           status?: Database["public"]["Enums"]["subscription_status"];
           updated_at?: string;
         };
@@ -1729,6 +1771,45 @@ export type Database = {
             columns: ["plan_id"];
             isOneToOne: false;
             referencedRelation: "plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      system_alert_log: {
+        Row: {
+          clinic_id: string | null;
+          created_at: string;
+          detail: string;
+          emailed: boolean;
+          id: number;
+          kind: string;
+          scope: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          clinic_id?: string | null;
+          created_at?: string;
+          detail: string;
+          emailed?: boolean;
+          id?: never;
+          kind: string;
+          scope?: string;
+        };
+        Update: {
+          clinic_id?: string | null;
+          created_at?: string;
+          detail?: string;
+          emailed?: boolean;
+          id?: never;
+          kind?: string;
+          scope?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "system_alert_log_clinic_id_fkey";
+            columns: ["clinic_id"];
+            isOneToOne: false;
+            referencedRelation: "clinics";
             referencedColumns: ["id"];
           },
         ];

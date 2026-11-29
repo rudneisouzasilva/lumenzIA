@@ -701,3 +701,34 @@ export async function updatePlan(input: unknown): Promise<FormResult> {
   refresh();
   return { ok: true };
 }
+
+const noteSchema = z
+  .string()
+  .max(5000, "A nota pode ter até 5.000 caracteres.");
+
+/** Anotação interna sobre a clínica (combinados, promessas). A clínica nunca vê. */
+export async function saveAdminNote(
+  clinicId: unknown,
+  note: unknown,
+): Promise<FormResult> {
+  const ctx = await start(clinicId);
+  if ("error" in ctx) return fail(ctx.error);
+  const parsed = noteSchema.safeParse(
+    typeof note === "string" ? note.trim() : note,
+  );
+  if (!parsed.success)
+    return fail(parsed.error.issues[0]?.message ?? "Nota inválida.");
+
+  const { error } = await ctx.admin.from("clinic_admin_notes").upsert({
+    clinic_id: ctx.clinicId,
+    note: parsed.data,
+    updated_at: new Date().toISOString(),
+    updated_by: ctx.userId,
+  });
+  if (error) {
+    console.error("[admin] nota interna:", error.message);
+    return fail("Não foi possível salvar a nota.");
+  }
+  refresh();
+  return { ok: true };
+}

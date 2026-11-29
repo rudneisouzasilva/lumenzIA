@@ -12,12 +12,14 @@ import {
   cancelPreapproval,
   cardErrorMessage,
   createPreapproval,
+  updatePreapprovalAmount,
 } from "@/lib/billing/mercadopago";
 import {
   getClinicSubscriptions,
   getMyClinic,
   pickActiveSubscription,
 } from "@/lib/billing/subscription";
+import { formatDate } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 function fail(error: string): FormResult {
@@ -51,13 +53,6 @@ async function createPendingSubscription(planCode: string) {
     };
   }
 
-  // Durante um acesso liberado pela equipe dá para assinar: os dias que faltavam passam para o
-  // plano pago quando o primeiro pagamento é aprovado.
-  const subs = await getClinicSubscriptions(supabase, clinic.id);
-  if (pickActiveSubscription(subs.filter((s) => !s.is_grant))) {
-    return { error: fail("Sua clínica já tem uma assinatura ativa.") };
-  }
-
   const { data: plan } = await supabase
     .from("plans")
     .select("id, name, price_cents")
@@ -65,6 +60,27 @@ async function createPendingSubscription(planCode: string) {
     .eq("active", true)
     .maybeSingle();
   if (!plan) return { error: fail("Plano não encontrado.") };
+
+  // Durante um acesso liberado pela equipe dá para assinar: os dias que faltavam passam para o
+  // plano pago quando o primeiro pagamento é aprovado. Com um plano pago ativo, só dá para
+  // assinar um plano mais caro (subir de plano): ele é pago na hora e os dias que sobravam viram
+  // crédito (apply_subscription_payment).
+  const subs = await getClinicSubscriptions(supabase, clinic.id);
+  const paid = pickActiveSubscription(subs.filter((s) => !s.is_grant));
+  if (paid) {
+    const { data: current } = await supabase
+      .from("plans")
+      .select("price_cents")
+      .eq("id", paid.plan_id)
+      .maybeSingle();
+    if (!current || plan.price_cents <= current.price_cents) {
+      return {
+        error: fail(
+          "Sua clínica já tem uma assinatura ativa. Para um plano menor, use Trocar de plano.",
+        ),
+      };
+    }
+  }
 
   const admin = createAdminClient();
   const { data: sub, error } = await admin
@@ -244,4 +260,130 @@ export async function cancelRenewal(): Promise<FormResult> {
     return fail("Não foi possível cancelar agora. Tente de novo.");
   }
   return { ok: true };
+}
+
+export type PlanChangeResult =
+  { ok: true; message: string } | { ok: false; error: string };
+
+/**
+ * Troca para um plano menor numa assinatura paga (subir de plano é uma assinatura nova, paga na
+ * hora, pelo mesmo caminho de assinar).
+ *  - Plano menor: fica marcado e passa a valer na renovação; o valor da próxima cobrança já é o
+ *    do plano novo.
+ *  - O plano atual: desmarca uma troca para um plano menor que estava agendada.
+ */
+export async function changePlan(planCode: unknown): Promise<PlanChangeResult> {
+  const code = z.string().min(1).max(64).safeParse(planCode);
+  if (!code.success) return { ok: false, error: "Plano inválido." };
+  const ctx = await requireOwner();
+  if ("error" in ctx) {
+    const e = ctx.error!;
+    return { ok: false, error: e.ok ? "Sem permissão." : e.error };
+  }
+
+  let mode;
+  try {
+    mode = getPaymentMode();
+  } catch (e) {
+    console.error("[assinatura]", (e as Error).message);
+    return {
+      ok: false,
+      error: "A cobrança não está configurada. Fale com o suporte.",
+    };
+  }
+
+  const active = pickActiveSubscription(
+    await getClinicSubscriptions(ctx.supabase, ctx.clinic.id),
+  );
+  if (!active || active.is_grant) {
+    return { ok: false, error: "Não há assinatura paga para trocar de plano." };
+  }
+  if (active.status === "cancelled") {
+    return {
+      ok: false,
+      error:
+        "A renovação está cancelada. Assine de novo quando o período terminar.",
+    };
+  }
+
+  const admin = createAdminClient();
+  const { data: current } = await admin
+    .from("plans")
+    .select("id, code, name, price_cents, message_quota")
+    .eq("id", active.plan_id)
+    .maybeSingle();
+  const { data: target } = await admin
+    .from("plans")
+    .select("id, code, name, price_cents, message_quota")
+    .eq("code", code.data)
+    .eq("active", true)
+    .maybeSingle();
+  if (!target || !current) return { ok: false, error: "Plano não encontrado." };
+
+  const preapproval = mode === "mercadopago" ? active.mp_preapproval_id : null;
+  if (mode === "mercadopago" && !preapproval) {
+    return {
+      ok: false,
+      error: "Não encontramos a cobrança no Mercado Pago. Fale com o suporte.",
+    };
+  }
+  const renewal = active.current_period_end
+    ? formatDate(active.current_period_end)
+    : "a renovação";
+
+  try {
+    if (target.id === current.id) {
+      if (!active.next_plan_id)
+        return { ok: true, message: "Esse já é o seu plano." };
+      if (preapproval)
+        await updatePreapprovalAmount(
+          preapproval,
+          current.price_cents,
+          current.name,
+        );
+      await admin
+        .from("subscriptions")
+        .update({ next_plan_id: null })
+        .eq("id", active.id)
+        .throwOnError();
+      return {
+        ok: true,
+        message: `Troca desmarcada: você continua no ${current.name}.`,
+      };
+    }
+
+    const upgrade =
+      target.price_cents > current.price_cents ||
+      (target.price_cents === current.price_cents &&
+        target.message_quota > current.message_quota);
+    // Subir de plano é uma assinatura nova, paga na hora (startCheckout/subscribeWithCard).
+    if (upgrade) {
+      return {
+        ok: false,
+        error: "Para subir de plano, conclua o pagamento do plano novo.",
+      };
+    }
+
+    if (preapproval)
+      await updatePreapprovalAmount(
+        preapproval,
+        target.price_cents,
+        target.name,
+      );
+    await admin
+      .from("subscriptions")
+      .update({ next_plan_id: target.id })
+      .eq("id", active.id)
+      .throwOnError();
+    return {
+      ok: true,
+      message: `Combinado: o ${target.name} começa em ${renewal}. Até lá, continua o ${current.name}.`,
+    };
+  } catch (e) {
+    console.error("[assinatura] trocar plano:", (e as Error).message);
+    return {
+      ok: false,
+      error: "Não foi possível trocar de plano agora. Tente de novo.",
+    };
+  }
 }
