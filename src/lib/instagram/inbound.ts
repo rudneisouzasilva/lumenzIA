@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateReply, loadAssistantContext } from "@/lib/ai/engine";
 import { INSTAGRAM_COMMENT_PREFIX } from "@/lib/ai/prompt";
 import { publicImageUrl } from "@/lib/storage";
+import { alertAdmins } from "@/lib/alerts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 import type { Sender } from "@/lib/whatsapp/client";
@@ -174,6 +175,12 @@ export async function handleInstagramEvent(body: InstagramEvent) {
         }
       } catch (e) {
         console.error("[instagram] falha na mensagem:", (e as Error).message);
+        await alertAdmins({
+          kind: "mensagem",
+          scope: "instagram",
+          clinicId: clinic.id,
+          detail: `Instagram (Direct): ${(e as Error).message}`,
+        });
       }
     }
     for (const change of comments) {
@@ -181,6 +188,12 @@ export async function handleInstagramEvent(body: InstagramEvent) {
         await handleComment(admin, clinic, account, gate, change.value!);
       } catch (e) {
         console.error("[instagram] falha no comentário:", (e as Error).message);
+        await alertAdmins({
+          kind: "mensagem",
+          scope: "instagram",
+          clinicId: clinic.id,
+          detail: `Instagram (comentário): ${(e as Error).message}`,
+        });
       }
     }
   }
@@ -422,6 +435,11 @@ async function answerWithAi(
     });
   } catch (e) {
     console.error("[instagram] a IA falhou:", (e as Error).message);
+    await alertAdmins({
+      kind: "ia",
+      clinicId: clinic.id,
+      detail: `Instagram: ${(e as Error).message}`,
+    });
     if (commentId) return; // num comentário, melhor não responder do que pedir desculpas
     await reply(admin, clinic, sender, conversation.id, from, {
       text: "Desculpe, tive um problema para responder agora. Nossa equipe vai te retornar em breve.",

@@ -14,6 +14,7 @@ import {
 import { formatDate, samePhone } from "@/lib/format";
 import { notifyStaff, recordStaffInbound } from "@/lib/notifications/staff";
 import { publicImageUrl } from "@/lib/storage";
+import { alertAdmins } from "@/lib/alerts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -176,6 +177,17 @@ export async function handleWhatsappEvent(
             // Só o fim do número: o log não guarda o telefone do paciente.
             `[whatsapp] entrega falhou (mensagem ${st.id}, para …${String(st.recipient_id ?? "").slice(-4)}): ${why}`,
           );
+          const failedClinic = phoneNumberId
+            ? await clinicByPhoneNumberId(admin, phoneNumberId).catch(
+                () => null,
+              )
+            : null;
+          await alertAdmins({
+            kind: "entrega",
+            scope: "whatsapp",
+            clinicId: failedClinic?.id ?? null,
+            detail: `WhatsApp: ${why || "sem motivo informado pela Meta"}`,
+          });
         }
       }
 
@@ -189,6 +201,11 @@ export async function handleWhatsappEvent(
         );
       } catch (e) {
         console.error("[whatsapp] falha no webhook:", (e as Error).message);
+        await alertAdmins({
+          kind: "mensagem",
+          scope: "whatsapp",
+          detail: `WhatsApp (número ${phoneNumberId}): ${(e as Error).message}`,
+        });
       }
     }
   }
@@ -289,6 +306,12 @@ async function handleMessages(
       await processMessage(admin, clinic, gate, msg, names);
     } catch (e) {
       console.error("[whatsapp] falha na mensagem:", (e as Error).message);
+      await alertAdmins({
+        kind: "mensagem",
+        scope: "whatsapp",
+        clinicId: clinic.id,
+        detail: `WhatsApp: ${(e as Error).message}`,
+      });
     }
   }
 }
@@ -468,6 +491,11 @@ async function processMessage(
     });
   } catch (e) {
     console.error("[whatsapp] a IA falhou:", (e as Error).message);
+    await alertAdmins({
+      kind: "ia",
+      clinicId: clinic.id,
+      detail: `WhatsApp: ${(e as Error).message}`,
+    });
     await sendText(
       sender,
       from,

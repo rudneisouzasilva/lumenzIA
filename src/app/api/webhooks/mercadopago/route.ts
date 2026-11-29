@@ -1,5 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 
+import { alertAdmins } from "@/lib/alerts";
 import { getPaymentMode } from "@/lib/billing/config";
 import {
   getAuthorizedPayment,
@@ -44,6 +45,14 @@ export async function POST(request: NextRequest) {
     console.error(
       "[mercadopago] MP_WEBHOOK_SECRET não configurado: aviso recusado.",
     );
+    after(() =>
+      alertAdmins({
+        kind: "webhook",
+        scope: "mercadopago",
+        detail:
+          "MP_WEBHOOK_SECRET não configurado na Vercel: avisos de pagamento estão sendo recusados.",
+      }),
+    );
     return NextResponse.json({ error: "not configured" }, { status: 401 });
   }
   if (
@@ -55,6 +64,13 @@ export async function POST(request: NextRequest) {
       dataId: query.get("data.id") ?? (id || null),
     })
   ) {
+    after(() =>
+      alertAdmins({
+        kind: "webhook",
+        scope: "mercadopago",
+        detail: "Aviso do Mercado Pago com assinatura inválida (recusado).",
+      }),
+    );
     return NextResponse.json({ error: "invalid signature" }, { status: 401 });
   }
 
@@ -68,6 +84,12 @@ export async function POST(request: NextRequest) {
     }
   } catch (e) {
     console.error(`[mercadopago] ${type} ${id}:`, (e as Error).message);
+    after(() =>
+      alertAdmins({
+        kind: "pagamento",
+        detail: `${type} ${id}: ${(e as Error).message} (o Mercado Pago vai tentar de novo)`,
+      }),
+    );
     return NextResponse.json({ error: "retry" }, { status: 500 });
   }
   return NextResponse.json({ ok: true });

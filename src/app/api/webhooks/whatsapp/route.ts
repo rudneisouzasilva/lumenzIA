@@ -1,5 +1,6 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 
+import { alertAdmins } from "@/lib/alerts";
 import {
   handleWhatsappEvent,
   type WhatsappEvent,
@@ -37,6 +38,13 @@ export async function POST(request: NextRequest) {
       request.headers.get("x-hub-signature-256"),
     ))
   ) {
+    after(() =>
+      alertAdmins({
+        kind: "webhook",
+        scope: "whatsapp",
+        detail: "Aviso do WhatsApp com assinatura inválida (recusado).",
+      }),
+    );
     return NextResponse.json({ error: "invalid signature" }, { status: 401 });
   }
 
