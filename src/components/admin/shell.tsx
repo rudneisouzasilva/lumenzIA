@@ -103,7 +103,7 @@ function LiveAdminNav() {
 
 function AdminNav({ pathname }: { pathname: string }) {
   return (
-    <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6">
+    <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto overflow-y-hidden px-4 sm:px-6">
       {NAV.map((item) => {
         const active = isActive(pathname, item.href);
         const Icon = item.icon;
@@ -125,7 +125,7 @@ function AdminNav({ pathname }: { pathname: string }) {
               <motion.span
                 layoutId="admin-tab"
                 aria-hidden
-                className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary"
+                className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
               />
             )}
           </Link>
