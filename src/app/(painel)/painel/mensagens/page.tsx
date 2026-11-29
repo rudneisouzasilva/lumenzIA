@@ -39,6 +39,7 @@ async function Templates() {
       "id, purpose, name, category, body, footer, example, status, rejected_reason, last_error",
     )
     .eq("clinic_id", clinic.id)
+    .not("status", "in", "(PENDING_DELETION,DELETED)")
     .order("created_at");
   if (error) throw new Error(error.message);
 

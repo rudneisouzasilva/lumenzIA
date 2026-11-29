@@ -126,13 +126,13 @@ async function applyAuthorizedPayment(authorizedPaymentId: string) {
   const admin = createAdminClient();
   const { data: sub } = await admin
     .from("subscriptions")
-    .select("id")
+    .select("id, clinic_id, replaced_by, mp_preapproval_id")
     .eq("mp_preapproval_id", payment.preapproval_id)
     .maybeSingle()
     .throwOnError();
   if (!sub) return; // assinatura de outro ambiente: ignora
 
-  await admin
+  const { data: isNew } = await admin
     .rpc("apply_subscription_payment", {
       p_subscription_id: sub.id,
       p_provider_payment_id: providerPaymentId,
@@ -140,6 +140,19 @@ async function applyAuthorizedPayment(authorizedPaymentId: string) {
       p_approved: approved,
     })
     .throwOnError();
+  if (approved && sub.replaced_by) {
+    // O plano antigo cobrou depois da troca: o pagamento não reativa nada (a assinatura nova já
+    // vale) e precisa ser devolvido à clínica.
+    if (isNew)
+      await alertAdmins({
+        kind: "pagamento",
+        scope: "troca-de-plano",
+        clinicId: sub.clinic_id,
+        detail: `O Mercado Pago cobrou R$ ${(payment.transaction_amount ?? 0).toFixed(2)} do plano antigo (${sub.mp_preapproval_id}) depois da troca para um plano maior. Devolva esse pagamento no Mercado Pago.`,
+      });
+    await cancelReplacedCharges(admin, sub.replaced_by);
+    return;
+  }
   if (approved) await cancelReplacedCharges(admin, sub.id);
 }
 

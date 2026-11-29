@@ -326,6 +326,28 @@ export async function syncTemplates(clinicId: string) {
         .throwOnError();
     }
   }
+
+  // Excluídas na Meta (por lá ou pelo painel) e as que a Meta nem lista mais: saem do painel.
+  const remoteIds = new Set(remote.map((t) => t.id));
+  const { data: stored } = await admin
+    .from("message_templates")
+    .select("id, status, meta_template_id")
+    .eq("clinic_id", clinicId)
+    .throwOnError();
+  const gone = stored
+    .filter(
+      (l) =>
+        l.status === "PENDING_DELETION" ||
+        l.status === "DELETED" ||
+        (l.meta_template_id && !remoteIds.has(l.meta_template_id)),
+    )
+    .map((l) => l.id);
+  if (gone.length)
+    await admin
+      .from("message_templates")
+      .delete()
+      .in("id", gone)
+      .throwOnError();
   return null;
 }
 

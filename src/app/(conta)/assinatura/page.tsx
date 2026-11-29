@@ -177,6 +177,32 @@ async function SubscriptionView({
           />
         </div>
       )}
+      {active &&
+        !active.is_grant &&
+        active.status === "cancelled" &&
+        mode &&
+        isOwner && (
+          <div id="trocar-plano" className="scroll-mt-24 space-y-4">
+            <div>
+              <h2 className="font-display text-xl font-semibold">
+                Quer voltar a assinar?
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Escolha um plano e pague agora: a assinatura volta a renovar
+                sozinha, e os dias que faltam no período atual viram dias a mais
+                no plano escolhido.
+              </p>
+            </div>
+            <PlanPicker
+              plans={plans}
+              initialCode={planParam}
+              testMode={mode === "mock"}
+              cardPublicKey={mode === "mercadopago" ? getMpPublicKey() : null}
+              payerEmail={user.email ?? ""}
+              disabledReason={null}
+            />
+          </div>
+        )}
       {active ? null : (
         <>
           {pending && (

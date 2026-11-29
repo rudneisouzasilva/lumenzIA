@@ -67,7 +67,9 @@ async function createPendingSubscription(planCode: string) {
   // crédito (apply_subscription_payment).
   const subs = await getClinicSubscriptions(supabase, clinic.id);
   const paid = pickActiveSubscription(subs.filter((s) => !s.is_grant));
-  if (paid) {
+  // Quem cancelou a renovação pode voltar a assinar qualquer plano: os dias que faltam viram
+  // crédito no novo.
+  if (paid && paid.status !== "cancelled") {
     const { data: current } = await supabase
       .from("plans")
       .select("price_cents")
