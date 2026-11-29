@@ -169,7 +169,11 @@ export function SignUpForm({ plans }: { plans: PlanOption[] }) {
             Criar conta
           </Button>
           <p className="text-center text-xs text-muted-foreground">
-            Ao criar a conta você concorda com a{" "}
+            Ao criar a conta você concorda com os{" "}
+            <Link href="/termos" className="underline underline-offset-4">
+              termos de uso
+            </Link>{" "}
+            e a{" "}
             <Link href="/privacidade" className="underline underline-offset-4">
               política de privacidade
             </Link>

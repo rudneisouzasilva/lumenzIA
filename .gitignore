@@ -45,3 +45,7 @@ next-env.d.ts
 
 # supabase local
 supabase/.temp
+
+# testes de ponta a ponta (Playwright)
+/test-results/
+/playwright-report/

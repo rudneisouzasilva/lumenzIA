@@ -1,5 +1,6 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 
+import { alertAdmins } from "@/lib/alerts";
 import {
   handleInstagramEvent,
   type InstagramEvent,
@@ -39,11 +40,26 @@ export async function POST(request: NextRequest) {
   const signature = request.headers.get("x-hub-signature-256");
   if (secrets.length) {
     if (!secrets.some((secret) => isValidSignature(raw, signature, secret))) {
+      after(() =>
+        alertAdmins({
+          kind: "webhook",
+          scope: "instagram",
+          detail: "Aviso do Instagram com assinatura inválida (recusado).",
+        }),
+      );
       return NextResponse.json({ error: "invalid signature" }, { status: 401 });
     }
   } else if (process.env.VERCEL_ENV === "production") {
     console.error(
       "[instagram] INSTAGRAM_APP_SECRET não configurado: aviso recusado.",
+    );
+    after(() =>
+      alertAdmins({
+        kind: "webhook",
+        scope: "instagram",
+        detail:
+          "INSTAGRAM_APP_SECRET não configurado na Vercel: mensagens do Instagram estão sendo recusadas.",
+      }),
     );
     return NextResponse.json({ error: "not configured" }, { status: 401 });
   }

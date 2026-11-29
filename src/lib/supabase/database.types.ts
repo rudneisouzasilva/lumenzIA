@@ -1733,6 +1733,25 @@ export type Database = {
           },
         ];
       };
+      system_alerts: {
+        Row: {
+          key: string;
+          last_sent_at: string;
+          suppressed: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          key: string;
+          last_sent_at?: string;
+          suppressed?: number;
+        };
+        Update: {
+          key?: string;
+          last_sent_at?: string;
+          suppressed?: number;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -1741,6 +1760,10 @@ export type Database = {
       add_history_progress: {
         Args: { p_clinic_id: string; p_messages: number; p_progress: number };
         Returns: undefined;
+      };
+      admin_alert_emails: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
       };
       admin_clinic_members: {
         Args: { p_clinic_id: string };
@@ -1812,6 +1835,13 @@ export type Database = {
         }[];
       };
       clinic_secret_status: { Args: { p_clinic_id: string }; Returns: Json };
+      claim_system_alert: {
+        Args: { p_key: string; p_window_minutes: number };
+        Returns: {
+          repeats: number;
+          should_send: boolean;
+        }[];
+      };
       conversation_stats: {
         Args: { p_clinic_id: string; p_from: string; p_to: string };
         Returns: Json;

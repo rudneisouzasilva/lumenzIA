@@ -4,6 +4,7 @@ import { timingSafeEqual } from "node:crypto";
 
 import { after, NextResponse, type NextRequest } from "next/server";
 
+import { alertAdmins } from "@/lib/alerts";
 /** Confere a senha dos jobs (cabeçalho Authorization: Bearer <CRON_SECRET>). */
 function isAuthorized(request: NextRequest) {
   const secret = process.env.CRON_SECRET?.trim();
@@ -24,6 +25,13 @@ export function cronRoute(name: string, job: () => Promise<unknown>) {
         console.error(
           `[${name}] CRON_SECRET não configurado: chamada recusada.`,
         );
+        after(() =>
+          alertAdmins({
+            kind: "tarefa",
+            scope: name,
+            detail: `CRON_SECRET não configurado na Vercel: a tarefa "${name}" está sendo recusada.`,
+          }),
+        );
       }
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     }
@@ -37,6 +45,11 @@ export function cronRoute(name: string, job: () => Promise<unknown>) {
         );
       } catch (e) {
         console.error(`[${name}] falhou:`, (e as Error).message);
+        await alertAdmins({
+          kind: "tarefa",
+          scope: name,
+          detail: `A tarefa "${name}" falhou: ${(e as Error).message}`,
+        });
       }
     });
     return NextResponse.json({ ok: true }, { status: 202 });
