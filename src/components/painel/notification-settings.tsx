@@ -268,6 +268,15 @@ export function NotificationSettingsForm({
               usa. Todos recebem os avisos, e a assistente não responde
               mensagens que chegam deles.
             </p>
+            <p className="rounded-lg bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">
+                Dica para gastar menos:
+              </span>{" "}
+              peça para cada número da equipe mandar qualquer mensagem, como um
+              “bom dia”, para o WhatsApp da clínica uma vez por dia. Assim os
+              avisos saem como mensagem comum, sem custo, e não como mensagem
+              pronta, que a Meta cobra.
+            </p>
           </div>
           <div className="grid content-start gap-1.5">
             <Label htmlFor="staff-email">E-mail da equipe</Label>
