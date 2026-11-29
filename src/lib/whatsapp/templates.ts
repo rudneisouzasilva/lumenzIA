@@ -272,7 +272,20 @@ export async function syncTemplates(clinicId: string) {
     .throwOnError();
 
   for (const t of remote) {
-    if (!/^[a-z0-9_]+$/.test(t.name) || t.status === "DELETED") continue;
+    if (!/^[a-z0-9_]+$/.test(t.name)) continue;
+    // Excluído direto na Meta (fica em PENDING_DELETION por até 30 dias): sai do painel também.
+    if (t.status === "DELETED" || t.status === "PENDING_DELETION") {
+      const gone = local.find(
+        (l) => l.name === t.name && l.language === t.language,
+      );
+      if (gone)
+        await admin
+          .from("message_templates")
+          .delete()
+          .eq("id", gone.id)
+          .throwOnError();
+      continue;
+    }
     const body = t.components?.find((c) => c.type === "BODY")?.text ?? "";
     const footer = t.components?.find((c) => c.type === "FOOTER")?.text ?? "";
     const category = ["MARKETING", "UTILITY", "AUTHENTICATION"].includes(
