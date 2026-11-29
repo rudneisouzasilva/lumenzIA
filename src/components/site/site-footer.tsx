@@ -19,6 +19,9 @@ export function SiteFooter() {
           )}
         </div>
         <nav aria-label="Rodapé" className="flex flex-wrap gap-x-6 gap-y-2">
+          <Link href="/termos" className="hover:text-foreground">
+            Termos de Uso
+          </Link>
           <Link href="/privacidade" className="hover:text-foreground">
             Política de Privacidade
           </Link>
