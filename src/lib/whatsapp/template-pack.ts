@@ -11,6 +11,8 @@ export type TemplatePurpose =
   | "lembrete"
   | "aviso_equipe"
   | "reabrir"
+  | "pos_atendimento"
+  | "aniversario"
   | "outro";
 
 type PackItem = {
@@ -98,6 +100,38 @@ export const TEMPLATE_PACK: PackItem[] = [
     params: ["Assunto"],
     example: () => ["Paciente pedindo atendimento"],
   },
+  {
+    purpose: "pos_atendimento",
+    name: "lumenzia_pos_atendimento",
+    title: "Como foi o atendimento",
+    description:
+      "No dia seguinte ao horário, pede uma nota de 1 a 5. Nota 4 ou 5 recebe o link de avaliação no Google; nota baixa chama a equipe.",
+    category: "UTILITY",
+    body: "Olá, {{1}}! Como foi o seu atendimento de {{2}} na {{3}}? Responda com uma nota de 1 a 5 (5 = excelente). Sua opinião ajuda muito a clínica.",
+    footer: "",
+    params: ["Primeiro nome do paciente", "Procedimento", "Nome da clínica"],
+    example: ({ clinic }) => ["Ana", "limpeza de pele", clinic],
+  },
+  {
+    purpose: "aniversario",
+    name: "lumenzia_aniversario",
+    title: "Parabéns de aniversário",
+    description:
+      "No dia do aniversário de quem informou a data de nascimento, com a mensagem da clínica.",
+    category: "MARKETING",
+    body: "Feliz aniversário, {{1}}! 🎉 Toda a equipe da {{2}} deseja um dia muito especial para você. {{3}} Um abraço!",
+    footer: OPT_OUT_FOOTER,
+    params: [
+      "Primeiro nome do paciente",
+      "Nome da clínica",
+      "Mensagem da clínica",
+    ],
+    example: ({ clinic }) => [
+      "Ana",
+      clinic,
+      "Neste mês você tem 10% de desconto em qualquer procedimento.",
+    ],
+  },
 ];
 
 export const PURPOSE_LABEL: Record<TemplatePurpose, string> = {
@@ -106,6 +140,8 @@ export const PURPOSE_LABEL: Record<TemplatePurpose, string> = {
   reabrir: "Continuar conversa",
   lembrete: "Lembrete",
   aviso_equipe: "Aviso à equipe",
+  pos_atendimento: "Pós-atendimento",
+  aniversario: "Aniversário",
   outro: "Da clínica",
 };
 

@@ -5,6 +5,7 @@ import { Building2 } from "lucide-react";
 import { AccessSync } from "@/components/painel/access-store";
 import { ChatLauncher } from "@/components/painel/chat-launcher";
 import { PendingWatcher } from "@/components/painel/pending-watcher";
+import { ServiceWorkerRegister } from "@/components/painel/service-worker";
 import { PanelShell } from "@/components/painel/shell";
 import { canAccess } from "@/lib/painel/areas";
 import { getPanelContext } from "@/lib/painel/context";
@@ -13,6 +14,8 @@ import { getInboxData } from "@/lib/painel/data";
 export const metadata: Metadata = {
   title: { default: "Painel", template: "%s · Painel LumenzIA" },
   robots: { index: false },
+  appleWebApp: { capable: true, title: "LumenzIA", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export default function PanelLayout({ children }: LayoutProps<"/painel">) {
@@ -33,6 +36,7 @@ export default function PanelLayout({ children }: LayoutProps<"/painel">) {
         </Suspense>
       }
     >
+      <ServiceWorkerRegister />
       {children}
     </PanelShell>
   );

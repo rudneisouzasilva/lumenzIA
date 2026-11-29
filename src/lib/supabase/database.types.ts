@@ -154,6 +154,8 @@ export type Database = {
           starts_at: string;
           status: Database["public"]["Enums"]["appointment_status"];
           updated_at: string;
+          attendance: string | null;
+          feedback_score: number | null;
         };
         ComputedFields: never;
         Insert: {
@@ -169,6 +171,8 @@ export type Database = {
           starts_at: string;
           status: Database["public"]["Enums"]["appointment_status"];
           updated_at?: string;
+          attendance?: string | null;
+          feedback_score?: number | null;
         };
         Update: {
           appointment_id?: number | null;
@@ -183,6 +187,8 @@ export type Database = {
           starts_at?: string;
           status?: Database["public"]["Enums"]["appointment_status"];
           updated_at?: string;
+          attendance?: string | null;
+          feedback_score?: number | null;
         };
         Relationships: [
           {
@@ -233,6 +239,10 @@ export type Database = {
           source: string;
           starts_at: string;
           status: Database["public"]["Enums"]["appointment_status"];
+          attendance: string | null;
+          attendance_marked_at: string | null;
+          feedback_requested_at: string | null;
+          feedback_score: number | null;
         };
         ComputedFields: never;
         Insert: {
@@ -252,6 +262,10 @@ export type Database = {
           source?: string;
           starts_at: string;
           status?: Database["public"]["Enums"]["appointment_status"];
+          attendance?: string | null;
+          attendance_marked_at?: string | null;
+          feedback_requested_at?: string | null;
+          feedback_score?: number | null;
         };
         Update: {
           clinic_id?: string;
@@ -270,6 +284,10 @@ export type Database = {
           source?: string;
           starts_at?: string;
           status?: Database["public"]["Enums"]["appointment_status"];
+          attendance?: string | null;
+          attendance_marked_at?: string | null;
+          feedback_requested_at?: string | null;
+          feedback_score?: number | null;
         };
         Relationships: [
           {
@@ -550,6 +568,10 @@ export type Database = {
           work_hours_end: string | null;
           work_hours_start: string | null;
           works_on_holidays: boolean;
+          feedback_enabled: boolean;
+          google_review_url: string;
+          birthday_enabled: boolean;
+          birthday_message: string;
         };
         ComputedFields: never;
         Insert: {
@@ -594,6 +616,10 @@ export type Database = {
           work_hours_end?: string | null;
           work_hours_start?: string | null;
           works_on_holidays?: boolean;
+          feedback_enabled?: boolean;
+          google_review_url?: string;
+          birthday_enabled?: boolean;
+          birthday_message?: string;
         };
         Update: {
           assistant_name?: string;
@@ -637,6 +663,10 @@ export type Database = {
           work_hours_end?: string | null;
           work_hours_start?: string | null;
           works_on_holidays?: boolean;
+          feedback_enabled?: boolean;
+          google_review_url?: string;
+          birthday_enabled?: boolean;
+          birthday_message?: string;
         };
         Relationships: [];
       };
@@ -765,6 +795,7 @@ export type Database = {
           stage_id: string | null;
           updated_at: string;
           whatsapp_name: string;
+          birthday_sent_year: number | null;
         };
         ComputedFields: never;
         Insert: {
@@ -788,6 +819,7 @@ export type Database = {
           stage_id?: string | null;
           updated_at?: string;
           whatsapp_name?: string;
+          birthday_sent_year?: number | null;
         };
         Update: {
           clinic_id?: string;
@@ -810,6 +842,7 @@ export type Database = {
           stage_id?: string | null;
           updated_at?: string;
           whatsapp_name?: string;
+          birthday_sent_year?: number | null;
         };
         Relationships: [
           {
@@ -1652,6 +1685,45 @@ export type Database = {
           phone?: string | null;
         };
         Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          auth: string;
+          clinic_id: string;
+          created_at: string;
+          endpoint: string;
+          id: number;
+          p256dh: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          auth: string;
+          clinic_id: string;
+          created_at?: string;
+          endpoint: string;
+          id?: never;
+          p256dh: string;
+          user_id: string;
+        };
+        Update: {
+          auth?: string;
+          clinic_id?: string;
+          created_at?: string;
+          endpoint?: string;
+          id?: never;
+          p256dh?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_clinic_id_fkey";
+            columns: ["clinic_id"];
+            isOneToOne: false;
+            referencedRelation: "clinics";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       services: {
         Row: {

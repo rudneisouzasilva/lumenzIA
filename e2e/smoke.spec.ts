@@ -102,6 +102,10 @@ test("visitante: páginas públicas abrem e o painel pede login", async ({
   for (const path of [...PANEL, ...ADMIN, "/assinatura"]) {
     expect(await visit(page, path), path).toBe("/entrar");
   }
+  const manifest = await page.request.get("/manifest.webmanifest");
+  expect(manifest.status()).toBe(200);
+  expect((await manifest.json()).start_url).toBe("/painel");
+  expect((await page.request.get("/sw.js")).status()).toBe(200);
   const notFound = await page.goto("/nao-existe");
   expect(notFound?.status()).toBe(404);
 });

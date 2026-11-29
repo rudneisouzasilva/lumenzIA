@@ -94,31 +94,45 @@ async function Report({
     searchParams,
   ]);
   const period = parsePeriod(params);
-  const [{ data, error }, { data: funnelData }, { data: upcoming }] =
-    await Promise.all([
-      supabase.rpc("conversation_stats", {
+  const [
+    { data, error },
+    { data: funnelData },
+    { data: upcoming },
+    { data: attendanceRows },
+  ] = await Promise.all([
+    supabase.rpc("conversation_stats", {
+      p_clinic_id: clinic.id,
+      p_from: period.from,
+      p_to: period.to,
+    }),
+    supabase
+      .rpc("funnel_stats", {
         p_clinic_id: clinic.id,
         p_from: period.from,
         p_to: period.to,
-      }),
-      supabase
-        .rpc("funnel_stats", {
-          p_clinic_id: clinic.id,
-          p_from: period.from,
-          p_to: period.to,
-        })
-        .throwOnError(),
-      supabase
-        .from("appointments")
-        .select(
-          "id, contact_phone, patient_name, procedure_name, professional_name, starts_at, reminder_sent_at",
-        )
-        .eq("clinic_id", clinic.id)
-        .eq("status", "agendado")
-        .gt("starts_at", new Date().toISOString())
-        .order("starts_at")
-        .limit(8),
-    ]);
+      })
+      .throwOnError(),
+    supabase
+      .from("appointments")
+      .select(
+        "id, contact_phone, patient_name, procedure_name, professional_name, starts_at, reminder_sent_at",
+      )
+      .eq("clinic_id", clinic.id)
+      .eq("status", "agendado")
+      .gt("starts_at", new Date().toISOString())
+      .order("starts_at")
+      .limit(8),
+    // Presença e notas dos horários do período que já passaram.
+    supabase
+      .from("appointment_log")
+      .select("attendance, feedback_score")
+      .eq("clinic_id", clinic.id)
+      .neq("status", "cancelado")
+      .gte("starts_at", `${period.from}T00:00:00-03:00`)
+      .lte("starts_at", `${period.to}T23:59:59.999-03:00`)
+      .lt("starts_at", new Date().toISOString())
+      .limit(5000),
+  ]);
   if (error) throw new Error(error.message);
   const stats = data as Stats;
   const funnel = funnelData as FunnelStats;
@@ -184,6 +198,8 @@ async function Report({
       </div>
 
       <FunnelSection funnel={funnel} />
+
+      <AttendanceSection rows={attendanceRows ?? []} />
 
       <PanelCard
         title="Conversas por dia"
@@ -572,5 +588,68 @@ function Empty({ text }: { text: string }) {
     <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
       {text}
     </p>
+  );
+}
+
+/** Quem veio, quem faltou e a nota média do pós-atendimento, nos horários que já passaram. */
+function AttendanceSection({
+  rows,
+}: {
+  rows: { attendance: string | null; feedback_score: number | null }[];
+}) {
+  const came = rows.filter((r) => r.attendance === "compareceu").length;
+  const missed = rows.filter((r) => r.attendance === "faltou").length;
+  const unmarked = rows.length - came - missed;
+  const marked = came + missed;
+  const scores = rows
+    .map((r) => r.feedback_score)
+    .filter((s): s is number => s != null);
+  const average = scores.length
+    ? (scores.reduce((a, b) => a + b, 0) / scores.length).toLocaleString(
+        "pt-BR",
+        { maximumFractionDigits: 1 },
+      )
+    : null;
+
+  return (
+    <PanelCard
+      title="Presença e avaliações"
+      description="Horários do período que já passaram. Marque quem veio no Início; a nota vem da mensagem de pós-atendimento."
+    >
+      {rows.length ? (
+        <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+          <div>
+            <p className="font-display text-2xl font-semibold tabular-nums">
+              {marked ? `${Math.round((missed / marked) * 100)}%` : "—"}
+            </p>
+            <p className="text-muted-foreground">
+              de faltas ({num(missed)} de {num(marked)} marcados)
+            </p>
+          </div>
+          <div>
+            <p className="font-display text-2xl font-semibold tabular-nums">
+              {num(came)}
+            </p>
+            <p className="text-muted-foreground">vieram</p>
+          </div>
+          <div>
+            <p className="font-display text-2xl font-semibold tabular-nums">
+              {num(unmarked)}
+            </p>
+            <p className="text-muted-foreground">sem marcação</p>
+          </div>
+          <div>
+            <p className="font-display text-2xl font-semibold tabular-nums">
+              {average ?? "—"}
+            </p>
+            <p className="text-muted-foreground">
+              nota média{scores.length ? ` (${num(scores.length)} notas)` : ""}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <Empty text="Nenhum horário passado neste período." />
+      )}
+    </PanelCard>
   );
 }

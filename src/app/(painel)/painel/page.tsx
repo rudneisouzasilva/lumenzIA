@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { AssistantToggle } from "@/components/painel/assistant-toggle";
+import { AttendanceButtons } from "@/components/painel/attendance-buttons";
 import { PageHeader, PanelCard, PanelSkeleton } from "@/components/painel/page";
 import { Button } from "@/components/ui/button";
 import { NAV_SECTIONS } from "@/components/painel/nav";
@@ -171,6 +172,7 @@ async function Overview() {
     { data: integration },
     { data: googleAccounts },
     { data: instagram },
+    { data: unmarked },
   ] = await Promise.all([
     getClinicSettings(),
     count("faqs"),
@@ -179,7 +181,7 @@ async function Overview() {
     supabase
       .from("appointments")
       .select(
-        "id, patient_name, procedure_name, professional_name, starts_at, status, reminder_sent_at",
+        "id, patient_name, procedure_name, professional_name, starts_at, status, reminder_sent_at, attendance",
       )
       .eq("clinic_id", clinic.id)
       .neq("status", "cancelado")
@@ -244,6 +246,17 @@ async function Overview() {
       .select("username, status")
       .eq("clinic_id", clinic.id)
       .maybeSingle(),
+    // Horários dos últimos 7 dias sem presença marcada.
+    supabase
+      .from("appointments")
+      .select("id, patient_name, procedure_name, starts_at, attendance")
+      .eq("clinic_id", clinic.id)
+      .neq("status", "cancelado")
+      .is("attendance", null)
+      .gte("starts_at", weekAgoStart(today))
+      .lt("starts_at", dayStart)
+      .order("starts_at", { ascending: false })
+      .limit(10),
   ]);
 
   const steps = [
@@ -403,7 +416,12 @@ async function Overview() {
                           .join(" · ")}
                       </p>
                     </div>
-                    {a.reminder_sent_at ? (
+                    {past ? (
+                      <AttendanceButtons
+                        id={a.id}
+                        value={a.attendance as "compareceu" | "faltou" | null}
+                      />
+                    ) : a.reminder_sent_at ? (
                       <span className="flex shrink-0 items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
                         <BellRing className="size-3.5" />
                         Lembrado
@@ -418,6 +436,34 @@ async function Overview() {
               Nenhum agendamento para hoje.
             </p>
           )}
+          {unmarked?.length ? (
+            <div className="mt-5 border-t pt-4">
+              <p className="text-sm font-medium">Marque quem veio</p>
+              <p className="text-xs text-muted-foreground">
+                Horários dos últimos 7 dias. Quem faltou recebe um convite para
+                remarcar no dia seguinte.
+              </p>
+              <ul className="mt-2 divide-y">
+                {unmarked.map((a) => (
+                  <li
+                    key={a.id}
+                    className="flex items-center gap-4 py-2.5 text-sm"
+                  >
+                    <span className="w-20 shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {formatDayTime(a.starts_at)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{a.patient_name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {a.procedure_name}
+                      </p>
+                    </div>
+                    <AttendanceButtons id={a.id} value={null} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </PanelCard>
 
         <div className="space-y-6">
@@ -481,6 +527,25 @@ async function Overview() {
 
 /** Horário que já passou (a lista é montada a cada visita). */
 const isPast = (iso: string) => Date.parse(iso) < Date.now();
+
+/** "27/11 14:30" no horário de Brasília. */
+const formatDayTime = (iso: string) =>
+  new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+    .format(new Date(iso))
+    .replace(",", "");
+
+/** Início do dia, 7 dias antes de `today` (AAAA-MM-DD), em Brasília. */
+function weekAgoStart(today: string) {
+  const d = new Date(`${today}T12:00:00-03:00`);
+  d.setUTCDate(d.getUTCDate() - 7);
+  return `${isoDateInBrasilia(d)}T00:00:00-03:00`;
+}
 
 type Step = { label: string; href: string; done: boolean };
 
