@@ -2154,7 +2154,7 @@ export type Database = {
       integration_mode: "webhook" | "custom" | "google" | "clinica_experts";
       member_role: "owner" | "staff";
       message_role: "user" | "model" | "staff";
-      payment_status: "approved" | "rejected";
+      payment_status: "approved" | "rejected" | "refunded";
       subscription_status: "pending" | "authorized" | "paused" | "cancelled";
     };
     CompositeTypes: {
@@ -2289,7 +2289,7 @@ export const Constants = {
       integration_mode: ["webhook", "custom", "google", "clinica_experts"],
       member_role: ["owner", "staff"],
       message_role: ["user", "model", "staff"],
-      payment_status: ["approved", "rejected"],
+      payment_status: ["approved", "rejected", "refunded"],
       subscription_status: ["pending", "authorized", "paused", "cancelled"],
     },
   },

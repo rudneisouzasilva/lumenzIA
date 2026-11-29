@@ -476,6 +476,29 @@ async function processMessage(
     return;
   }
 
+  // Resposta à pergunta do pós-atendimento ("como foi?"): nota tratada aqui, sem a IA, e
+  // gravada mesmo com a assistente pausada ou sem cota.
+  const score = await handleFeedbackReply(
+    admin,
+    clinic.id,
+    gate.sender,
+    conversation.id,
+    from,
+    body,
+  );
+  if (score !== null) {
+    if (score <= 3 && gate.sender)
+      await escalateToStaff(
+        admin,
+        clinic.id,
+        gate.sender,
+        conversation.id,
+        `+${from}`,
+        `Nota ${score} no pós-atendimento`,
+      );
+    return;
+  }
+
   // Assistente pausada, sem assinatura ou sem cota: a mensagem fica no painel para a equipe.
   if (!gate.ok) return;
   // Alguém da equipe assumiu a conversa: a IA fica quieta até devolverem para ela.
@@ -490,28 +513,6 @@ async function processMessage(
       from,
       "Por enquanto consigo responder apenas mensagens de texto. Pode escrever sua dúvida por aqui? 😊",
     );
-    return;
-  }
-
-  // Resposta à pergunta do pós-atendimento ("como foi?"): nota tratada aqui, sem a IA.
-  const score = await handleFeedbackReply(
-    admin,
-    clinic.id,
-    sender,
-    conversation.id,
-    from,
-    body,
-  );
-  if (score !== null) {
-    if (score <= 3)
-      await escalateToStaff(
-        admin,
-        clinic.id,
-        sender,
-        conversation.id,
-        `+${from}`,
-        `Nota ${score} no pós-atendimento`,
-      );
     return;
   }
 

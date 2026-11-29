@@ -207,10 +207,16 @@ async function Billing() {
                   className={
                     p.status === "approved"
                       ? "rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-600 dark:text-emerald-400"
-                      : "rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive"
+                      : p.status === "refunded"
+                        ? "rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+                        : "rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive"
                   }
                 >
-                  {p.status === "approved" ? "Aprovada" : "Recusada"}
+                  {p.status === "approved"
+                    ? "Aprovada"
+                    : p.status === "refunded"
+                      ? "Devolvida"
+                      : "Recusada"}
                 </span>
               </li>
             ))}

@@ -54,6 +54,8 @@ export async function createPreapproval(input: {
   payerEmail: string;
   backUrl: string;
   cardTokenId?: string;
+  /** Primeira cobrança só nesta data (quem volta a assinar antes de o período pago acabar). */
+  startDate?: string | null;
 }) {
   const created = await mpFetch<Preapproval>("/preapproval", {
     method: "POST",
@@ -67,6 +69,9 @@ export async function createPreapproval(input: {
         frequency_type: "months",
         transaction_amount: input.priceCents / 100,
         currency_id: "BRL",
+        ...(input.startDate
+          ? { start_date: new Date(input.startDate).toISOString() }
+          : {}),
       },
       ...(input.cardTokenId
         ? { card_token_id: input.cardTokenId, status: "authorized" }
@@ -104,6 +109,18 @@ export function cancelPreapproval(id: string) {
     method: "PUT",
     body: JSON.stringify({ status: "cancelled" }),
   });
+}
+
+/** Devolve um pagamento inteiro ao cartão de quem pagou. Repetir não devolve duas vezes. */
+export function refundPayment(paymentId: string) {
+  return mpFetch<{ id: number | string }>(
+    `/v1/payments/${encodeURIComponent(paymentId)}/refunds`,
+    {
+      method: "POST",
+      headers: { "X-Idempotency-Key": `lumenzia-refund-${paymentId}` },
+      body: "{}",
+    },
+  );
 }
 
 /** Uma cobrança mensal de uma assinatura (evento subscription_authorized_payment). */

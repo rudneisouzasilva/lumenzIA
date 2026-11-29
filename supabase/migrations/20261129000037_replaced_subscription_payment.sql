@@ -1,7 +1,9 @@
 -- Uma cobrança aprovada numa assinatura que já foi substituída por um plano maior (o Mercado Pago
 -- cobrou o plano antigo antes de o cancelamento chegar) fica registrada, mas não reativa o plano
--- antigo: senão a clínica ficaria com duas assinaturas ativas. O webhook avisa a equipe para
--- devolver o valor. Pode ser rodada de novo sem problema.
+-- antigo: senão a clínica ficaria com duas assinaturas ativas. Pode ser rodada de novo sem problema.
+-- O webhook devolve esse pagamento sozinho e o marca como 'refunded' (fora do faturamento).
+
+alter type public.payment_status add value if not exists 'refunded';
 
 create or replace function public.apply_subscription_payment(
   p_subscription_id     uuid,

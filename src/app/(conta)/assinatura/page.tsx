@@ -19,6 +19,7 @@ import {
 } from "@/lib/billing/config";
 import {
   findRecentPending,
+  findScheduledResume,
   getClinicSubscriptions,
   isInGracePeriod,
   getMyClinic,
@@ -26,7 +27,7 @@ import {
   type SubscriptionRow,
 } from "@/lib/billing/subscription";
 import { getPlans } from "@/lib/data/plans";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatPrice } from "@/lib/format";
 import { whatsappLink } from "@/lib/site";
 
 import { CancelRenewalButton } from "./cancel-renewal-button";
@@ -92,6 +93,13 @@ async function SubscriptionView({
   const subs = await getClinicSubscriptions(supabase, clinic.id);
   const active = pickActiveSubscription(subs);
   const pending = active ? undefined : findRecentPending(subs);
+  const resume =
+    active?.status === "cancelled"
+      ? findScheduledResume(subs, active.id)
+      : null;
+  const resumePlan = resume
+    ? plans.find((p) => p.code === resume.plans?.code)
+    : undefined;
   const isOwner = clinic.role === "owner";
   const canChangePlan =
     mode &&
@@ -140,6 +148,7 @@ async function SubscriptionView({
           canCancel={
             isOwner && !active.is_grant && active.status !== "cancelled"
           }
+          resumed={Boolean(resume)}
         />
       )}
       {canChangePlan && active.plans && (
@@ -177,7 +186,20 @@ async function SubscriptionView({
           />
         </div>
       )}
+      {active && resume && (
+        <Notice
+          icon={<CheckCircle2 className="size-5 text-emerald-600" />}
+          title="Renovação reativada"
+        >
+          A assinatura volta a renovar no {resume.plans?.name ?? "plano"} quando
+          o período atual terminar, em {formatDate(active.current_period_end!)}.
+          A próxima cobrança
+          {resumePlan ? `, de ${formatPrice(resumePlan.priceCents)},` : ""} só
+          sai nessa data.
+        </Notice>
+      )}
       {active &&
+        !resume &&
         !active.is_grant &&
         active.status === "cancelled" &&
         mode &&
@@ -188,9 +210,9 @@ async function SubscriptionView({
                 Quer voltar a assinar?
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Escolha um plano e pague agora: a assinatura volta a renovar
-                sozinha, e os dias que faltam no período atual viram dias a mais
-                no plano escolhido.
+                Escolha um plano: nada é cobrado agora. A assinatura volta a
+                renovar sozinha e a primeira cobrança sai só quando o período já
+                pago terminar.
               </p>
             </div>
             <PlanPicker
@@ -255,15 +277,18 @@ function remainingDays(periodEnd: string | null) {
 function ActiveSubscription({
   sub,
   canCancel,
+  resumed,
 }: {
   sub: SubscriptionRow;
   canCancel: boolean;
+  /** Renovação reativada depois de cancelada: a cobrança volta no fim do período. */
+  resumed: boolean;
 }) {
   const quota = sub.plans?.message_quota ?? 0;
   const used = sub.messages_used_this_period;
   const percent = quota ? Math.min(100, Math.round((used / quota) * 100)) : 0;
   const inGrace = isInGracePeriod(sub);
-  const cancelled = sub.status === "cancelled";
+  const cancelled = sub.status === "cancelled" && !resumed;
   const granted = sub.is_grant;
   const until = inGrace ? sub.grace_until! : sub.current_period_end!;
 
