@@ -10,6 +10,7 @@ import { sendTemplateMessage, templateFor } from "@/lib/whatsapp/templates";
 
 import { parseStaffChannels } from "./channels";
 import { emailConfigured, sendEmail } from "./email";
+import { pushToClinic } from "./push";
 
 type Admin = SupabaseClient<Database>;
 
@@ -18,6 +19,8 @@ export type StaffAlert = {
   title: string;
   /** As duas variáveis do template "aviso à equipe": {{1}} paciente ou assunto, {{2}} detalhes. */
   params: [string, string];
+  /** Tela que o aviso no celular abre (padrão: Início do painel). */
+  url?: string;
 };
 
 /**
@@ -41,6 +44,17 @@ export async function notifyStaff(
     .single()
     .throwOnError();
   const channels = parseStaffChannels(clinic.staff_alert_channels);
+
+  // Aviso nos aparelhos com o painel instalado: sempre, independente dos canais escolhidos.
+  try {
+    await pushToClinic(admin, clinicId, {
+      title: alert.title,
+      body: "Toque para abrir o painel.",
+      url: alert.url ?? "/painel",
+    });
+  } catch (e) {
+    console.error("[avisos] celular:", (e as Error).message);
+  }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
 

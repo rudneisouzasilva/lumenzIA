@@ -9,8 +9,10 @@ import {
   ProfileForm,
 } from "@/components/painel/account-forms";
 import { PageHeader, PanelCard, PanelSkeleton } from "@/components/painel/page";
+import { AppSetup } from "@/components/painel/app-setup";
 import { WeeklySummaryToggle } from "@/components/painel/weekly-summary-toggle";
 import { formatDate } from "@/lib/format";
+import { pushPublicKey } from "@/lib/notifications/push";
 import { getPanelContext } from "@/lib/painel/context";
 
 export const metadata: Metadata = { title: "Minha conta" };
@@ -119,6 +121,10 @@ async function Account() {
           </div>
         </PanelCard>
       )}
+
+      <PanelCard title="App no celular">
+        <AppSetup publicKey={pushPublicKey()} />
+      </PanelCard>
 
       <PanelCard title="Trocar senha">
         <PasswordForm />

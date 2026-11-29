@@ -35,6 +35,7 @@ import {
   isStaleDelivery,
 } from "./conversations";
 import { handlePartnerRemoved } from "./embedded-signup";
+import { handleFeedbackReply } from "./feedback";
 import { messageText } from "./message-text";
 
 export { DEFAULT_CONVERSATION_TIMEOUT_HOURS } from "./conversations";
@@ -314,6 +315,7 @@ async function notifyQuotaWarning(
   const left = Math.max(0, quota - sub.messages_used_this_period);
   await notifyStaff(admin, clinicId, sender, {
     title: "80% das mensagens do plano usadas",
+    url: "/assinatura#trocar-plano",
     params: [
       "80% das mensagens do plano usadas",
       `Faltam ${left.toLocaleString("pt-BR")} respostas da IA neste ciclo. Para não parar, troque de plano em Assinatura no painel`,
@@ -410,6 +412,7 @@ export async function escalateToStaff(
     await notifyStaff(admin, clinicId, sender, {
       title: "Paciente pedindo atendimento",
       params: [who, patientMessage.slice(0, 200)],
+      url: "/painel/atendimento",
     });
   } catch (e) {
     console.error("[whatsapp] aviso à equipe:", (e as Error).message);
@@ -487,6 +490,28 @@ async function processMessage(
       from,
       "Por enquanto consigo responder apenas mensagens de texto. Pode escrever sua dúvida por aqui? 😊",
     );
+    return;
+  }
+
+  // Resposta à pergunta do pós-atendimento ("como foi?"): nota tratada aqui, sem a IA.
+  const score = await handleFeedbackReply(
+    admin,
+    clinic.id,
+    sender,
+    conversation.id,
+    from,
+    body,
+  );
+  if (score !== null) {
+    if (score <= 3)
+      await escalateToStaff(
+        admin,
+        clinic.id,
+        sender,
+        conversation.id,
+        `+${from}`,
+        `Nota ${score} no pós-atendimento`,
+      );
     return;
   }
 

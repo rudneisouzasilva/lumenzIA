@@ -7,6 +7,7 @@ import { z } from "zod";
 import { resetPasswordSchema, type FormResult } from "@/lib/auth/validation";
 import type { Area } from "@/lib/painel/areas";
 import { getActionContext } from "@/lib/painel/context";
+import { brasiliaDatePlus, setPendingFollowUp } from "@/lib/ai/follow-up";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 import {
@@ -494,5 +495,136 @@ export async function setWeeklySummary(on: boolean): Promise<FormResult> {
     return fail("Não foi possível salvar. Tente de novo.");
   }
   refresh();
+  return { ok: true };
+}
+
+const attendanceSchema = z.object({
+  id: z.number().int().positive(),
+  value: z.enum(["compareceu", "faltou"]).nullable(),
+});
+
+/**
+ * Marca se a pessoa veio ao horário (só horários que já começaram). "Faltou" agenda uma retomada
+ * para o dia seguinte, para remarcar; ela aparece em Retomadas e pode ser cancelada lá.
+ */
+export async function markAttendance(
+  input: unknown,
+): Promise<{ ok: true; message: string } | Failure> {
+  const parsed = attendanceSchema.safeParse(input);
+  if (!parsed.success) return fail("Agendamento inválido.");
+  const ctx = await getActionContext(["agenda", "conversas", "funil"]);
+  if ("error" in ctx) return fail(ctx.error);
+  const { id, value } = parsed.data;
+
+  const admin = createAdminClient();
+  const { data: appt } = await admin
+    .from("appointments")
+    .select(
+      "id, status, starts_at, contact_id, procedure_name, conversation_id",
+    )
+    .eq("id", id)
+    .eq("clinic_id", ctx.clinic.id)
+    .maybeSingle();
+  if (!appt) return fail("Agendamento não encontrado.");
+  if (appt.status === "cancelado") return fail("Este horário foi cancelado.");
+  if (Date.parse(appt.starts_at) > Date.now())
+    return fail("Dá para marcar a presença depois que o horário começar.");
+
+  try {
+    await admin
+      .from("appointments")
+      .update({
+        attendance: value,
+        attendance_marked_at: value ? new Date().toISOString() : null,
+        // Quem veio passa a "concluído" na hora (e o funil anda para "Compareceu").
+        ...(value === "compareceu" ? { status: "concluido" as const } : {}),
+      })
+      .eq("id", id)
+      .throwOnError();
+    await admin
+      .from("appointment_log")
+      .update({ attendance: value })
+      .eq("appointment_id", id)
+      .throwOnError();
+  } catch (e) {
+    console.error("[painel] presença:", (e as Error).message);
+    return fail("Não foi possível salvar. Tente de novo.");
+  }
+
+  let message =
+    value === "compareceu"
+      ? "Presença marcada."
+      : value === "faltou"
+        ? "Falta marcada."
+        : "Marcação desfeita.";
+  if (value === "faltou" && appt.contact_id) {
+    try {
+      await setPendingFollowUp(admin, {
+        clinicId: ctx.clinic.id,
+        contactId: appt.contact_id,
+        conversationId: appt.conversation_id,
+        date: brasiliaDatePlus(1),
+        source: "manual",
+        reason: appt.procedure_name || "o seu horário",
+        note: "Faltou ao horário: oferecer para remarcar.",
+        createdBy: ctx.user.id,
+      });
+      message =
+        "Falta marcada. Amanhã a assistente chama a pessoa para remarcar (dá para cancelar em Retomadas).";
+    } catch (e) {
+      console.error("[painel] retomada da falta:", (e as Error).message);
+    }
+  }
+  refresh();
+  return { ok: true, message };
+}
+
+const pushSchema = z.object({
+  endpoint: z.url().startsWith("https://").max(1000),
+  keys: z.object({
+    p256dh: z.string().min(10).max(200),
+    auth: z.string().min(8).max(100),
+  }),
+});
+
+/** Este aparelho passa a receber os avisos do painel (paciente esperando, cota...). */
+export async function savePushSubscription(
+  input: unknown,
+): Promise<FormResult> {
+  const parsed = pushSchema.safeParse(input);
+  if (!parsed.success) return fail("Não foi possível ativar neste aparelho.");
+  const ctx = await getActionContext();
+  if ("error" in ctx) return fail(ctx.error);
+  const { endpoint, keys } = parsed.data;
+  const { error } = await createAdminClient().from("push_subscriptions").upsert(
+    {
+      endpoint,
+      p256dh: keys.p256dh,
+      auth: keys.auth,
+      user_id: ctx.user.id,
+      clinic_id: ctx.clinic.id,
+    },
+    { onConflict: "endpoint" },
+  );
+  if (error) {
+    console.error("[push] salvar:", error.message);
+    return fail("Não foi possível ativar neste aparelho.");
+  }
+  return { ok: true };
+}
+
+/** Para de mandar avisos para este aparelho. */
+export async function removePushSubscription(
+  endpoint: unknown,
+): Promise<FormResult> {
+  const parsed = z.url().max(1000).safeParse(endpoint);
+  if (!parsed.success) return { ok: true };
+  const ctx = await getActionContext();
+  if ("error" in ctx) return fail(ctx.error);
+  await createAdminClient()
+    .from("push_subscriptions")
+    .delete()
+    .eq("endpoint", parsed.data)
+    .eq("user_id", ctx.user.id);
   return { ok: true };
 }
