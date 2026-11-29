@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
+  BellRing,
   Building2,
   Gift,
   LogOut,
@@ -12,6 +13,7 @@ import {
   Rocket,
   ScrollText,
   ShieldCheck,
+  Wallet,
 } from "lucide-react";
 import { motion } from "motion/react";
 
@@ -23,8 +25,10 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/admin", label: "Clientes", icon: Building2 },
+  { href: "/admin/faturamento", label: "Faturamento", icon: Wallet },
   { href: "/admin/acessos", label: "Acessos", icon: Gift },
   { href: "/admin/planos", label: "Planos", icon: Tags },
+  { href: "/admin/avisos", label: "Avisos de erro", icon: BellRing },
   { href: "/admin/auditoria", label: "Auditoria", icon: ScrollText },
   { href: "/admin/lancamento", label: "Lançamento", icon: Rocket },
 ];

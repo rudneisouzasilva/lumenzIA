@@ -53,6 +53,8 @@ const ADMIN = [
   "/admin",
   "/admin/acessos",
   "/admin/auditoria",
+  "/admin/avisos",
+  "/admin/faturamento",
   "/admin/lancamento",
   "/admin/planos",
 ];

@@ -80,6 +80,24 @@ export function getPreapproval(id: string) {
   return mpFetch<Preapproval>(`/preapproval/${encodeURIComponent(id)}`);
 }
 
+/** Muda o valor das próximas cobranças mensais (troca de plano). O que já foi cobrado não muda. */
+export function updatePreapprovalAmount(
+  id: string,
+  priceCents: number,
+  planName: string,
+) {
+  return mpFetch<Preapproval>(`/preapproval/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      reason: `${planName} - LumenzIA`,
+      auto_recurring: {
+        transaction_amount: priceCents / 100,
+        currency_id: "BRL",
+      },
+    }),
+  });
+}
+
 /** Para as próximas cobranças automáticas (o período já pago continua valendo). */
 export function cancelPreapproval(id: string) {
   return mpFetch<Preapproval>(`/preapproval/${encodeURIComponent(id)}`, {

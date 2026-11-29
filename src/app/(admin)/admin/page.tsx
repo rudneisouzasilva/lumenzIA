@@ -8,6 +8,7 @@ import {
   Smartphone,
 } from "lucide-react";
 
+import { AtRiskList } from "@/components/admin/at-risk";
 import { ClinicsTable } from "@/components/admin/clinics-table";
 import { PageHeader, PanelSkeleton } from "@/components/painel/page";
 import { getAdminContext } from "@/lib/admin/context";
@@ -78,6 +79,7 @@ async function Clients() {
           </div>
         ))}
       </div>
+      <AtRiskList rows={rows} />
       <ClinicsTable rows={rows} />
     </div>
   );

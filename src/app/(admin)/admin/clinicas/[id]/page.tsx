@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Building2 } from "lucide-react";
 import { z } from "zod";
 
+import { AdminNote } from "@/components/admin/admin-note";
 import { AuditList } from "@/components/admin/audit-list";
 import {
   AdminAssistantToggle,
@@ -71,6 +72,7 @@ async function Clinic({
     secretsRes,
     convRes,
     elsewhereRes,
+    noteRes,
   ] = await Promise.all([
     supabase.from("clinics").select("*").eq("id", id).maybeSingle(),
     supabase.from("integrations").select("*").eq("clinic_id", id).maybeSingle(),
@@ -96,6 +98,11 @@ async function Clinic({
       .gte("started_at", daysAgo(30)),
     // Quem também está em outra clínica (o login não é apagado ao excluir esta).
     supabase.from("clinic_members").select("user_id").neq("clinic_id", id),
+    supabase
+      .from("clinic_admin_notes")
+      .select("note, updated_at")
+      .eq("clinic_id", id)
+      .maybeSingle(),
   ]);
   for (const r of [
     clinicRes,
@@ -105,6 +112,7 @@ async function Clinic({
     auditRes,
     secretsRes,
     elsewhereRes,
+    noteRes,
   ]) {
     if (r.error) throw new Error(r.error.message);
   }
@@ -121,8 +129,16 @@ async function Clinic({
   const connected = Boolean(clinic.whatsapp_phone_number_id);
   const inOtherClinic = new Set(elsewhereRes.data!.map((m) => m.user_id));
 
+  const note = noteRes.data;
   const overview = (
     <div className="grid gap-6 lg:grid-cols-2">
+      <PanelCard title="Nota interna" className="lg:col-span-2">
+        <AdminNote
+          clinicId={clinic.id}
+          initial={note?.note ?? ""}
+          updated={note ? formatDateTime(note.updated_at) : null}
+        />
+      </PanelCard>
       <PanelCard title="Assinatura">
         {current ? (
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
