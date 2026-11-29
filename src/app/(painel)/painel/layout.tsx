@@ -15,7 +15,6 @@ export const metadata: Metadata = {
   title: { default: "Painel", template: "%s · Painel LumenzIA" },
   robots: { index: false },
   appleWebApp: { capable: true, title: "LumenzIA", statusBarStyle: "default" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export default function PanelLayout({ children }: LayoutProps<"/painel">) {
