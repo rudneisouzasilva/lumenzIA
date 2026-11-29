@@ -402,6 +402,7 @@ export type Database = {
           role: Database["public"]["Enums"]["member_role"];
           user_id: string;
           weekly_summary: boolean;
+          weekly_summary_sent_at: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -411,6 +412,7 @@ export type Database = {
           role?: Database["public"]["Enums"]["member_role"];
           user_id: string;
           weekly_summary?: boolean;
+          weekly_summary_sent_at?: string | null;
         };
         Update: {
           clinic_id?: string;
@@ -419,6 +421,7 @@ export type Database = {
           role?: Database["public"]["Enums"]["member_role"];
           user_id?: string;
           weekly_summary?: boolean;
+          weekly_summary_sent_at?: string | null;
         };
         Relationships: [
           {

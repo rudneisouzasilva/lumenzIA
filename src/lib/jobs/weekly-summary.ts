@@ -38,12 +38,30 @@ export async function runWeeklySummary(budgetMs: number) {
   for (const owner of owners ?? []) {
     if (!hasTime()) break;
     try {
+      // A tarefa roda mais de uma vez na segunda: quem já recebeu nesta semana fica de fora.
+      const { data: claimed } = await admin
+        .from("clinic_members")
+        .update({ weekly_summary_sent_at: new Date().toISOString() })
+        .eq("clinic_id", owner.clinic_id)
+        .eq("user_id", owner.user_id)
+        .or(
+          `weekly_summary_sent_at.is.null,weekly_summary_sent_at.lt.${new Date(Date.now() - 5 * DAY).toISOString()}`,
+        )
+        .select("user_id")
+        .throwOnError();
+      if (!claimed.length) continue;
       const ok = await sendClinicSummary(admin, owner.clinic_id, owner.user_id);
       if (ok) sent++;
       else skipped++;
     } catch (e) {
       skipped++;
       console.error("[resumo]", owner.clinic_id, (e as Error).message);
+      // Não saiu: a próxima rodada da manhã tenta de novo.
+      await admin
+        .from("clinic_members")
+        .update({ weekly_summary_sent_at: null })
+        .eq("clinic_id", owner.clinic_id)
+        .eq("user_id", owner.user_id);
     }
   }
   return { sent, skipped };
