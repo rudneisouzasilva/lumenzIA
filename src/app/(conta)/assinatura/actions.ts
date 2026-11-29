@@ -53,13 +53,6 @@ async function createPendingSubscription(planCode: string) {
     };
   }
 
-  // Durante um acesso liberado pela equipe dá para assinar: os dias que faltavam passam para o
-  // plano pago quando o primeiro pagamento é aprovado.
-  const subs = await getClinicSubscriptions(supabase, clinic.id);
-  if (pickActiveSubscription(subs.filter((s) => !s.is_grant))) {
-    return { error: fail("Sua clínica já tem uma assinatura ativa.") };
-  }
-
   const { data: plan } = await supabase
     .from("plans")
     .select("id, name, price_cents")
@@ -67,6 +60,27 @@ async function createPendingSubscription(planCode: string) {
     .eq("active", true)
     .maybeSingle();
   if (!plan) return { error: fail("Plano não encontrado.") };
+
+  // Durante um acesso liberado pela equipe dá para assinar: os dias que faltavam passam para o
+  // plano pago quando o primeiro pagamento é aprovado. Com um plano pago ativo, só dá para
+  // assinar um plano mais caro (subir de plano): ele é pago na hora e os dias que sobravam viram
+  // crédito (apply_subscription_payment).
+  const subs = await getClinicSubscriptions(supabase, clinic.id);
+  const paid = pickActiveSubscription(subs.filter((s) => !s.is_grant));
+  if (paid) {
+    const { data: current } = await supabase
+      .from("plans")
+      .select("price_cents")
+      .eq("id", paid.plan_id)
+      .maybeSingle();
+    if (!current || plan.price_cents <= current.price_cents) {
+      return {
+        error: fail(
+          "Sua clínica já tem uma assinatura ativa. Para um plano menor, use Trocar de plano.",
+        ),
+      };
+    }
+  }
 
   const admin = createAdminClient();
   const { data: sub, error } = await admin
@@ -252,9 +266,8 @@ export type PlanChangeResult =
   { ok: true; message: string } | { ok: false; error: string };
 
 /**
- * Troca o plano de uma assinatura paga.
- *  - Plano maior: vale na hora (a cota nova já conta neste ciclo) e o novo valor entra na
- *    próxima cobrança. Depois de subir, só dá para descer no ciclo seguinte.
+ * Troca para um plano menor numa assinatura paga (subir de plano é uma assinatura nova, paga na
+ * hora, pelo mesmo caminho de assinar).
  *  - Plano menor: fica marcado e passa a valer na renovação; o valor da próxima cobrança já é o
  *    do plano novo.
  *  - O plano atual: desmarca uma troca para um plano menor que estava agendada.
@@ -343,43 +356,14 @@ export async function changePlan(planCode: unknown): Promise<PlanChangeResult> {
       target.price_cents > current.price_cents ||
       (target.price_cents === current.price_cents &&
         target.message_quota > current.message_quota);
-
+    // Subir de plano é uma assinatura nova, paga na hora (startCheckout/subscribeWithCard).
     if (upgrade) {
-      if (preapproval)
-        await updatePreapprovalAmount(
-          preapproval,
-          target.price_cents,
-          target.name,
-        );
-      await admin
-        .from("subscriptions")
-        .update({
-          plan_id: target.id,
-          next_plan_id: null,
-          plan_upgraded_at: new Date().toISOString(),
-          // Com a cota maior, os avisos de cota valem de novo para o plano novo.
-          quota_alert_sent_at: null,
-          quota_warning_sent_at: null,
-        })
-        .eq("id", active.id)
-        .throwOnError();
-      return {
-        ok: true,
-        message: `Pronto! Você já está no ${target.name}. O novo valor entra na próxima cobrança, em ${renewal}.`,
-      };
-    }
-
-    const upgradedThisCycle =
-      active.plan_upgraded_at &&
-      active.current_period_start &&
-      Date.parse(active.plan_upgraded_at) >
-        Date.parse(active.current_period_start);
-    if (upgradedThisCycle) {
       return {
         ok: false,
-        error: `Você subiu de plano neste ciclo. A troca para um plano menor fica disponível depois de ${renewal}.`,
+        error: "Para subir de plano, conclua o pagamento do plano novo.",
       };
     }
+
     if (preapproval)
       await updatePreapprovalAmount(
         preapproval,

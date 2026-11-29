@@ -10,28 +10,39 @@ import type { Plan } from "@/lib/data/plans";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { changePlan } from "./actions";
+import { changePlan, startCheckout } from "./actions";
+import { CardCheckout } from "./card-checkout";
 
 /**
- * Troca de plano de quem já paga: plano maior vale na hora, menor vale na renovação. Mostra antes
- * de confirmar o que acontece com a cota e com a próxima cobrança.
+ * Troca de plano de quem já paga.
+ *  - Maior: paga o plano novo na hora e um ciclo novo começa; os dias que sobravam viram dias a
+ *    mais, na proporção dos preços. A cota maior só vale depois do pagamento aprovado.
+ *  - Menor: vale a partir da renovação.
  */
 export function ChangePlan({
   plans,
   currentCode,
   nextCode,
   renewal,
-  upgradedThisCycle,
+  remainingDays,
+  testMode,
+  cardPublicKey,
+  payerEmail,
 }: {
   plans: Plan[];
   currentCode: string;
   /** Plano menor já marcado para a renovação. */
   nextCode: string | null;
   renewal: string;
-  upgradedThisCycle: boolean;
+  /** Dias que ainda faltam no período pago atual. */
+  remainingDays: number;
+  testMode: boolean;
+  cardPublicKey: string | null;
+  payerEmail: string;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<string | null>(null);
+  const [cardOpen, setCardOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const current = plans.find((p) => p.code === currentCode);
   const target = plans.find((p) => p.code === selected);
@@ -43,18 +54,38 @@ export function ChangePlan({
     (p.priceCents === current.priceCents &&
       p.messageQuota > current.messageQuota);
 
+  const creditDays = (p: Plan) =>
+    current && p.priceCents
+      ? Math.floor((remainingDays * current.priceCents) / p.priceCents)
+      : 0;
+
   const explain = (p: Plan) => {
     if (p.code === currentCode)
       return `Desmarca a troca agendada: você continua no ${p.name}.`;
-    if (isUpgrade(p))
-      return `Vale agora: a cota passa para ${p.messageQuota.toLocaleString("pt-BR")} respostas neste ciclo. A cobrança de ${formatPrice(p.priceCents)} começa em ${renewal}.`;
-    if (upgradedThisCycle)
-      return `Você subiu de plano neste ciclo. Dá para descer depois de ${renewal}.`;
+    if (isUpgrade(p)) {
+      const credit = creditDays(p);
+      return `Você paga ${formatPrice(p.priceCents)} agora e as ${p.messageQuota.toLocaleString("pt-BR")} respostas valem assim que o pagamento for aprovado. O ciclo novo começa hoje${
+        credit > 0
+          ? `, com mais ${credit} ${credit === 1 ? "dia" : "dias"} de crédito pelo que sobrava no ${current?.name ?? "plano atual"}`
+          : ""
+      }. A cobrança do plano atual é encerrada.`;
+    }
     return `Começa em ${renewal}. Até lá você continua no ${current?.name ?? "plano atual"}, e a próxima cobrança já sai por ${formatPrice(p.priceCents)}.`;
   };
 
   const confirm = () => {
     if (!target) return;
+    if (isUpgrade(target) && target.code !== currentCode) {
+      if (cardPublicKey && !testMode) {
+        setCardOpen(true);
+        return;
+      }
+      startTransition(async () => {
+        const result = await startCheckout(target.code);
+        if (result && !result.ok) toast.error(result.error);
+      });
+      return;
+    }
     startTransition(async () => {
       const result = await changePlan(target.code);
       if (!result.ok) toast.error(result.error);
@@ -74,8 +105,8 @@ export function ChangePlan({
       <div>
         <h2 className="font-display text-xl font-semibold">Trocar de plano</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Subir de plano vale na hora. Descer vale a partir da renovação, em{" "}
-          {renewal}.
+          Subir de plano: você paga o plano novo na hora e os dias que sobravam
+          viram crédito. Descer: vale a partir da renovação, em {renewal}.
         </p>
         {next && (
           <p className="mt-2 text-sm font-medium text-primary">
@@ -138,22 +169,24 @@ export function ChangePlan({
       {target && (
         <div className="flex flex-col gap-3 rounded-xl bg-muted/50 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
           <p>{explain(target)}</p>
-          <Button
-            onClick={confirm}
-            disabled={
-              pending ||
-              (!isUpgrade(target) &&
-                target.code !== currentCode &&
-                upgradedThisCycle)
-            }
-            className="shrink-0"
-          >
+          <Button onClick={confirm} disabled={pending} className="shrink-0">
             {pending && <Loader2 className="animate-spin" />}
             {target.code === currentCode
               ? "Continuar no plano atual"
-              : `Mudar para o ${target.name}`}
+              : isUpgrade(target)
+                ? `Pagar ${formatPrice(target.priceCents)} e subir`
+                : `Mudar para o ${target.name}`}
           </Button>
         </div>
+      )}
+      {cardPublicKey && target && isUpgrade(target) && (
+        <CardCheckout
+          open={cardOpen}
+          onOpenChange={setCardOpen}
+          publicKey={cardPublicKey}
+          plan={target}
+          payerEmail={payerEmail}
+        />
       )}
     </section>
   );

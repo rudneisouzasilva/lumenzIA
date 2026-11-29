@@ -3,6 +3,7 @@ import { after, NextResponse, type NextRequest } from "next/server";
 import { alertAdmins } from "@/lib/alerts";
 import { getPaymentMode } from "@/lib/billing/config";
 import {
+  cancelPreapproval,
   getAuthorizedPayment,
   getPreapproval,
   isValidWebhookSignature,
@@ -139,4 +140,37 @@ async function applyAuthorizedPayment(authorizedPaymentId: string) {
       p_approved: approved,
     })
     .throwOnError();
+  if (approved) await cancelReplacedCharges(admin, sub.id);
+}
+
+/**
+ * Depois da troca para um plano maior, a assinatura antiga não pode continuar cobrando. Roda a
+ * cada cobrança aprovada (o Mercado Pago reenvia o aviso se algo falhar) e só cancela o que ainda
+ * está ativo lá.
+ */
+async function cancelReplacedCharges(
+  admin: ReturnType<typeof createAdminClient>,
+  subscriptionId: string,
+) {
+  const { data: replaced } = await admin
+    .from("subscriptions")
+    .select("id, clinic_id, mp_preapproval_id")
+    .eq("replaced_by", subscriptionId)
+    .not("mp_preapproval_id", "is", null)
+    .throwOnError();
+  for (const old of replaced ?? []) {
+    try {
+      const current = await getPreapproval(old.mp_preapproval_id!);
+      if (current.status !== "cancelled")
+        await cancelPreapproval(old.mp_preapproval_id!);
+    } catch (e) {
+      await alertAdmins({
+        kind: "pagamento",
+        scope: "troca-de-plano",
+        clinicId: old.clinic_id,
+        detail: `Não foi possível cancelar a cobrança do plano antigo (${old.mp_preapproval_id}) depois da troca de plano: ${(e as Error).message}. Cancele no Mercado Pago para não cobrar duas vezes.`,
+      });
+      throw e;
+    }
+  }
 }

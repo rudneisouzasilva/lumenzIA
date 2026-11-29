@@ -1704,7 +1704,7 @@ export type Database = {
           mp_preapproval_id: string | null;
           plan_id: number;
           next_plan_id: number | null;
-          plan_upgraded_at: string | null;
+          replaced_by: string | null;
           quota_alert_sent_at: string | null;
           quota_warning_sent_at: string | null;
           status: Database["public"]["Enums"]["subscription_status"];
@@ -1725,7 +1725,7 @@ export type Database = {
           mp_preapproval_id?: string | null;
           plan_id: number;
           next_plan_id?: number | null;
-          plan_upgraded_at?: string | null;
+          replaced_by?: string | null;
           quota_alert_sent_at?: string | null;
           quota_warning_sent_at?: string | null;
           status?: Database["public"]["Enums"]["subscription_status"];
@@ -1745,7 +1745,7 @@ export type Database = {
           mp_preapproval_id?: string | null;
           plan_id?: number;
           next_plan_id?: number | null;
-          plan_upgraded_at?: string | null;
+          replaced_by?: string | null;
           quota_alert_sent_at?: string | null;
           quota_warning_sent_at?: string | null;
           status?: Database["public"]["Enums"]["subscription_status"];

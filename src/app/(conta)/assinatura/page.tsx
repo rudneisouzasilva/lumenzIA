@@ -148,12 +148,10 @@ async function SubscriptionView({
           currentCode={active.plans.code}
           nextCode={nextPlanCode}
           renewal={formatDate(active.current_period_end!)}
-          upgradedThisCycle={Boolean(
-            active.plan_upgraded_at &&
-            active.current_period_start &&
-            Date.parse(active.plan_upgraded_at) >
-              Date.parse(active.current_period_start),
-          )}
+          remainingDays={remainingDays(active.current_period_end)}
+          testMode={mode === "mock"}
+          cardPublicKey={mode === "mercadopago" ? getMpPublicKey() : null}
+          payerEmail={user.email ?? ""}
         />
       )}
       {active?.is_grant && mode && isOwner && (
@@ -220,6 +218,12 @@ async function SubscriptionView({
       )}
     </div>
   );
+}
+
+/** Dias que faltam no período pago (fora do componente: o horário de agora não é renderização). */
+function remainingDays(periodEnd: string | null) {
+  if (!periodEnd) return 0;
+  return Math.max(0, (Date.parse(periodEnd) - Date.now()) / 86_400_000);
 }
 
 function ActiveSubscription({

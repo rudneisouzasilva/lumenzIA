@@ -1,9 +1,13 @@
 -- Troca de plano, aviso de 80% da cota, resumo semanal e ferramentas do admin.
+-- Pode ser rodada mais de uma vez (tudo com "if not exists" / "or replace").
 --
---  1) subscriptions.next_plan_id: plano menor marcado para a próxima renovação (o maior vale na
---     hora). plan_upgraded_at: quando subiu de plano, para não descer no mesmo ciclo.
+--  1) Subir de plano é uma assinatura nova, paga na hora; a cota maior só vale depois do
+--     pagamento aprovado. Os dias que sobravam no plano antigo viram dias a mais no novo,
+--     proporcionais ao preço. replaced_by liga a assinatura antiga à nova (o servidor cancela a
+--     cobrança antiga no Mercado Pago). next_plan_id: plano menor marcado para a renovação.
 --     quota_warning_sent_at: aviso de 80% da cota já mandado neste ciclo.
---  2) apply_subscription_payment: na renovação aplica o plano marcado e zera o aviso de 80%.
+--  2) apply_subscription_payment: na primeira cobrança de uma assinatura nova, encerra a paga
+--     anterior e soma o crédito; na renovação aplica o plano menor marcado e zera o aviso de 80%.
 --  3) clinic_members.weekly_summary: a dona recebe (ou não) o resumo semanal por e-mail.
 --  4) clinic_admin_notes: anotação interna da equipe LumenzIA sobre cada clínica (a clínica não vê).
 --  5) system_alert_log: histórico dos avisos de erro (também os que não viraram e-mail).
@@ -12,9 +16,9 @@
 -- 1) -------------------------------------------------------------------
 alter table public.subscriptions
   -- sem chave estrangeira: uma segunda ligação com plans deixaria ambíguo o "plans(...)" das consultas
-  add column next_plan_id bigint,
-  add column plan_upgraded_at timestamptz,
-  add column quota_warning_sent_at timestamptz;
+  add column if not exists next_plan_id bigint,
+  add column if not exists replaced_by uuid references public.subscriptions (id) on delete set null,
+  add column if not exists quota_warning_sent_at timestamptz;
 
 -- 2) -------------------------------------------------------------------
 create or replace function public.apply_subscription_payment(
@@ -28,9 +32,13 @@ language plpgsql
 set search_path = ''
 as $$
 declare
-  v_inserted  integer;
-  v_clinic_id uuid;
-  v_grant_end timestamptz;
+  v_inserted   integer;
+  v_clinic_id  uuid;
+  v_first      boolean;
+  v_new_price  integer;
+  v_grant_end  timestamptz;
+  v_old        record;
+  v_credit     interval := interval '0';
 begin
   -- Idempotente: a mesma cobrança reenviada pelo webhook bate no índice único e não faz nada.
   insert into public.payments (subscription_id, provider_payment_id, amount_cents, status)
@@ -48,8 +56,10 @@ begin
   end if;
 
   if p_approved then
-    select s.clinic_id into v_clinic_id
+    select s.clinic_id, s.current_period_end is null, p.price_cents
+      into v_clinic_id, v_first, v_new_price
       from public.subscriptions s
+      join public.plans p on p.id = s.plan_id
      where s.id = p_subscription_id and not s.is_grant;
 
     if v_clinic_id is not null then
@@ -60,6 +70,30 @@ begin
         update public.subscriptions g set current_period_end = now()
          where g.clinic_id = v_clinic_id and g.is_grant and g.current_period_end > now();
       end if;
+
+      -- Troca para um plano maior: a assinatura paga anterior termina agora e os dias que
+      -- sobravam viram crédito no plano novo, na proporção dos preços.
+      if v_first then
+        for v_old in
+          select s.id, s.current_period_end, p.price_cents
+            from public.subscriptions s
+            join public.plans p on p.id = s.plan_id
+           where s.clinic_id = v_clinic_id
+             and not s.is_grant
+             and s.id <> p_subscription_id
+             and s.current_period_end > now()
+        loop
+          v_credit := v_credit + (v_old.current_period_end - now())
+                      * (v_old.price_cents::float8 / greatest(v_new_price, 1));
+          update public.subscriptions set
+            current_period_end = now(),
+            grace_until        = null,
+            status             = 'cancelled',
+            next_plan_id       = null,
+            replaced_by        = p_subscription_id
+          where id = v_old.id;
+        end loop;
+      end if;
     end if;
 
     -- O novo período começa de onde o atual termina (ou agora, se já venceu): uma cobrança que
@@ -69,7 +103,8 @@ begin
       status                    = 'authorized',
       current_period_start      = coalesce(current_period_start, now()),
       current_period_end        = greatest(coalesce(current_period_end, now()), now(),
-                                           coalesce(v_grant_end, now())) + interval '30 days',
+                                           coalesce(v_grant_end, now()))
+                                  + interval '30 days' + v_credit,
       grace_until               = null,
       messages_used_this_period = 0,
       quota_alert_sent_at       = null,
@@ -93,10 +128,10 @@ $$;
 
 -- 3) -------------------------------------------------------------------
 alter table public.clinic_members
-  add column weekly_summary boolean not null default true;
+  add column if not exists weekly_summary boolean not null default true;
 
 -- 4) -------------------------------------------------------------------
-create table public.clinic_admin_notes (
+create table if not exists public.clinic_admin_notes (
   clinic_id   uuid primary key references public.clinics (id) on delete cascade,
   note        text not null default '' check (char_length(note) <= 5000),
   updated_at  timestamptz not null default now(),
@@ -107,11 +142,12 @@ alter table public.clinic_admin_notes enable row level security;
 revoke all on public.clinic_admin_notes from anon, authenticated;
 grant select on public.clinic_admin_notes to authenticated;
 -- Só a equipe LumenzIA lê; quem grava é o servidor, depois de conferir que é admin.
+drop policy if exists "admins veem as notas internas" on public.clinic_admin_notes;
 create policy "admins veem as notas internas" on public.clinic_admin_notes
   for select to authenticated using ((select public.is_admin()));
 
 -- 5) -------------------------------------------------------------------
-create table public.system_alert_log (
+create table if not exists public.system_alert_log (
   id          bigint generated always as identity primary key,
   kind        text not null,
   scope       text not null default '',
@@ -122,11 +158,12 @@ create table public.system_alert_log (
   created_at  timestamptz not null default now()
 );
 
-create index system_alert_log_created_at_idx on public.system_alert_log (created_at desc);
+create index if not exists system_alert_log_created_at_idx on public.system_alert_log (created_at desc);
 
 alter table public.system_alert_log enable row level security;
 revoke all on public.system_alert_log from anon, authenticated;
 grant select on public.system_alert_log to authenticated;
+drop policy if exists "admins veem o histórico de avisos" on public.system_alert_log;
 create policy "admins veem o histórico de avisos" on public.system_alert_log
   for select to authenticated using ((select public.is_admin()));
 
