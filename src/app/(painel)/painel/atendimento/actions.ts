@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { normalizePhone } from "@/lib/format";
@@ -16,6 +17,15 @@ import { placeholderCount } from "@/lib/whatsapp/template-pack";
 import { sendTemplateMessage } from "@/lib/whatsapp/templates";
 
 export type AttendanceResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Deu certo: atualiza as telas guardadas no navegador (o Início lista quem espera a equipe), para
+ * ninguém ver a conversa no estado antigo ao voltar para outra tela logo em seguida.
+ */
+function done(): AttendanceResult {
+  refresh();
+  return { ok: true };
+}
 
 /**
  * Fora desta janela depois da última mensagem do paciente, o WhatsApp só aceita templates (e o
@@ -60,7 +70,7 @@ async function setAttendance(
     console.error("[atendimento] mudar quem responde:", error.message);
     return fail("Não foi possível agora. Tente de novo.");
   }
-  return data.length ? { ok: true } : gone();
+  return data.length ? done() : gone();
 }
 
 /** A equipe assume: a IA para de responder esta conversa até ser devolvida. */
@@ -218,7 +228,7 @@ async function saveStaffReply(
     if (r.error)
       console.error("[atendimento] gravar resposta:", r.error.message);
   }
-  return { ok: true };
+  return done();
 }
 
 /** Encerra agora, sem esperar o tempo limite, e classifica motivo e desfecho. */
@@ -243,7 +253,7 @@ export async function endConversation(
     const closed = await closeConversation(createAdminClient(), conversation, {
       fallback: true,
     });
-    return closed ? { ok: true } : gone();
+    return closed ? done() : gone();
   } catch (e) {
     console.error("[atendimento] encerrar:", (e as Error).message);
     return fail("Não foi possível encerrar agora. Tente de novo.");
@@ -398,6 +408,7 @@ export async function sendTemplateToContact(
         .eq("id", conversation.id)
         .throwOnError(),
     ]);
+    refresh();
     return { ok: true, conversationId: conversation.id };
   } catch (e) {
     console.error("[atendimento] gravar template:", (e as Error).message);

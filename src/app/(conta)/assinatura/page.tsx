@@ -124,7 +124,7 @@ async function SubscriptionView({
           }
         />
       )}
-      {active?.is_grant && mode && (
+      {active?.is_grant && mode && isOwner && (
         <div className="space-y-4">
           <div>
             <h2 className="font-display text-xl font-semibold">

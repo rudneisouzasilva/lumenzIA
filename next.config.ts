@@ -18,6 +18,13 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  experimental: {
+    // Telas do painel já abertas ficam guardadas no navegador por 1 minuto: voltar a uma delas
+    // é instantâneo, sem esqueleto de carregamento. Qualquer ação que salva algo (Server Action
+    // com refresh/revalidatePath/updateTag) descarta essa cópia, então nada fica desatualizado
+    // depois de editar. Conversas e avisos continuam ao vivo pelo Realtime.
+    staleTimes: { dynamic: 60 },
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
