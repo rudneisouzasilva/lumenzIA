@@ -21,6 +21,10 @@ const faqs: { q: string; a: React.ReactNode }[] = [
     a: "O número precisa estar ativo na API oficial do WhatsApp Business (Meta). Nossa equipe ajuda nesse passo; se tiver dúvida, fale com a gente pelo WhatsApp.",
   },
   {
+    q: "Funciona no Instagram também?",
+    a: "Sim. A assistente responde o Direct e chama no privado quem comenta nos posts da clínica. Pelo Instagram ela só responde quem escreveu primeiro, por regra da Meta.",
+  },
+  {
     q: "E quando o paciente quer falar com uma pessoa?",
     a: "A assistente avisa a sua equipe na hora. Pelo painel, alguém assume a conversa e responde direto, e depois pode devolver o atendimento para a IA.",
   },

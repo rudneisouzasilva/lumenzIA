@@ -17,11 +17,34 @@ export function formatDate(value: string | Date) {
 
 const TZ = "America/Sao_Paulo";
 
-/** 5541999998888 → +55 41 99999-8888 (números de fora do Brasil ficam só com o +). */
+/** 5541999998888 → +55 (41) 99999-8888 (números de fora do Brasil ficam só com o +). */
 export function formatPhone(phone: string) {
   const digits = phone.replace(/\D/g, "");
   const br = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(digits);
-  return br ? `+55 ${br[1]} ${br[2]}-${br[3]}` : `+${digits}`;
+  return br ? `+55 (${br[1]}) ${br[2]}-${br[3]}` : `+${digits}`;
+}
+
+/**
+ * O número que a pessoa informou no cadastro ou na conta, já com o código do país, só dígitos.
+ * O campo de celular manda "+<código> <número>": "+55 (13) 99703-3517" → "5513997033517" e
+ * "+1 555 123 4567" → "15551234567". Sem "+", considera Brasil. Número inválido → null.
+ */
+export function normalizeTypedPhone(raw: string) {
+  const text = raw.trim();
+  const digits = text.replace(/\D/g, "");
+  if (!text.startsWith("+")) {
+    return digits.length === 10 || digits.length === 11 ? `55${digits}` : null;
+  }
+  // Brasil: DDD + 8 ou 9 dígitos.
+  if (digits.startsWith("55")) {
+    return /^55[1-9]\d{9,10}$/.test(digits) ? digits : null;
+  }
+  return /^[1-9]\d{7,14}$/.test(digits) ? digits : null;
+}
+
+/** Mostra um número que talvez não seja telefone (ex.: "número exibido" digitado no admin). */
+export function formatPhoneIfNumber(value: string) {
+  return value.replace(/\D/g, "").length >= 10 ? formatPhone(value) : value;
 }
 
 /** Como mostrar o contato: o telefone, ou o @ do Instagram de quem ainda não informou o número. */
@@ -96,9 +119,18 @@ export function samePhone(a: string, b: string) {
   return Boolean(other) && phoneVariants(a).includes(other);
 }
 
-/** "(41) 99999-0000" → "5541999990000". Sem o código do país, considera Brasil. */
+/**
+ * "(41) 99999-0000" → "5541999990000". Sem o código do país, considera Brasil.
+ * Com "+" (ou "00") na frente, o número já traz o código do país e fica como veio:
+ * "+1 305 555-1234" → "13055551234" (sem o "+", seria lido como DDD 13 do Brasil).
+ */
 export function normalizePhone(raw: string) {
-  const digits = raw.replace(/\D/g, "");
+  const text = raw.trim();
+  const digits = text.replace(/\D/g, "");
+  if (text.startsWith("+") || text.startsWith("00")) {
+    const intl = text.startsWith("+") ? digits : digits.slice(2);
+    return /^[1-9]\d{7,14}$/.test(intl) ? intl : null;
+  }
   if (digits.length === 10 || digits.length === 11) return `55${digits}`;
   return /^\d{12,15}$/.test(digits) ? digits : null;
 }

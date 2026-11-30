@@ -2,8 +2,10 @@ import {
   CalendarCheck,
   ChartLine,
   Headset,
+  HeartHandshake,
   ImageIcon,
   MessageCircle,
+  MessagesSquare,
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
@@ -36,10 +38,21 @@ const features: {
     text: "Consulta horários livres, marca a avaliação na agenda da clínica e envia um lembrete automático antes do horário.",
   },
   {
+    icon: MessagesSquare,
+    title: "WhatsApp e Instagram num lugar só",
+    text: "Responde o WhatsApp e o Direct do Instagram, inclusive quem comenta nos seus posts. Todas as conversas chegam juntas no painel.",
+    className: "md:col-span-2",
+  },
+  {
     icon: Headset,
     title: "Chama a equipe quando precisa",
     text: "Se o paciente pede um atendente ou a IA não consegue ajudar, a equipe é avisada e assume a conversa pelo painel, em tempo real.",
     className: "md:col-span-2",
+  },
+  {
+    icon: HeartHandshake,
+    title: "Cuida do paciente depois",
+    text: "Funil com cada contato, retomada de quem sumiu, mensagem pós-atendimento e parabéns no aniversário.",
   },
   {
     icon: Sparkles,

@@ -8,6 +8,7 @@ import {
   Building2,
   Gift,
   LogOut,
+  Presentation,
   Tags,
   Rocket,
   ScrollText,
@@ -36,6 +37,12 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Clientes",
     items: [
       { href: "/admin", label: "Clientes", icon: Building2, area: "clientes" },
+      {
+        href: "/admin/apresentacao",
+        label: "Apresentação",
+        icon: Presentation,
+        area: "apresentacao",
+      },
     ],
   },
   {

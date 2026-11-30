@@ -7,7 +7,7 @@ import { whatsappLink } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Planos",
   description:
-    "Planos mensais da LumenzIA por volume de mensagens da assistente no WhatsApp.",
+    "Planos mensais da LumenzIA por volume de mensagens da assistente no WhatsApp e no Instagram.",
 };
 
 export default async function PlansPage() {

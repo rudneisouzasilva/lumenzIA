@@ -24,12 +24,12 @@ const fallbackPlans: Plan[] = [
     code: "plano-500",
     name: "Plano 500",
     description:
-      "Ideal para começar: uma assistente no WhatsApp da sua clínica, configurada por você.",
+      "Ideal para começar: uma assistente no WhatsApp e no Instagram da sua clínica, configurada por você.",
     priceCents: 19700,
     messageQuota: 500,
     features: [
       "Até 500 mensagens da IA por mês",
-      "Atendimento no WhatsApp 24 horas",
+      "Atendimento no WhatsApp e no Instagram 24 horas",
       "Respostas com base nas suas perguntas frequentes",
       "Envio das fotos que você aprovar",
       "Perguntas de qualificação definidas por você",
@@ -40,7 +40,7 @@ const fallbackPlans: Plan[] = [
   {
     code: "plano-1500",
     name: "Plano 1500",
-    description: "Para clínicas com volume maior de atendimento no WhatsApp.",
+    description: "Para clínicas com volume maior de atendimento.",
     priceCents: 39700,
     messageQuota: 1500,
     features: [

@@ -286,7 +286,7 @@ async function withoutKnownPhone(
     !normalizePhone(String(args.telefone ?? ""))
   ) {
     return {
-      erro: "Falta o WhatsApp da pessoa. Peça o número com DDD e chame a ferramenta de novo com ele no campo telefone.",
+      erro: "Falta o WhatsApp da pessoa. Peça o número com DDD (se for de fora do Brasil, com + e o código do país) e chame a ferramenta de novo com ele no campo telefone.",
     };
   }
   const blocked =
@@ -516,7 +516,7 @@ export async function classifyConversation({
     : null;
 
   const prompt = [
-    "Você analisa uma conversa encerrada entre uma clínica de estética e um paciente pelo WhatsApp.",
+    "Você analisa uma conversa encerrada entre uma clínica e um paciente por mensagem (WhatsApp ou Instagram).",
     "",
     "Definições de status:",
     '- "concluida": a dúvida foi respondida, um agendamento foi encaminhado ou confirmado, ou a conversa chegou a um fim natural.',

@@ -24,7 +24,7 @@ alter table public.profiles add constraint profiles_admin_areas_check check (
   admin_areas is null
   or (
     cardinality(admin_areas) >= 1
-    and admin_areas <@ array['clientes', 'faturamento', 'planos', 'cortesias', 'avisos', 'auditoria', 'lancamento']
+    and admin_areas <@ array['clientes', 'apresentacao', 'faturamento', 'planos', 'cortesias', 'avisos', 'auditoria', 'lancamento']
   )
 );
 
@@ -97,7 +97,7 @@ as $$
   select coalesce(
     (select case
               when not p.is_admin then '{}'::text[]
-              when p.admin_areas is null then array['clientes', 'faturamento', 'planos', 'cortesias', 'avisos', 'auditoria', 'lancamento', 'equipe']
+              when p.admin_areas is null then array['clientes', 'apresentacao', 'faturamento', 'planos', 'cortesias', 'avisos', 'auditoria', 'lancamento', 'equipe']
               else p.admin_areas
             end
        from public.profiles p where p.id = (select auth.uid())),
@@ -292,7 +292,7 @@ begin
   if cardinality(v_areas) = 0 then
     raise exception 'escolha pelo menos uma aba' using errcode = '22023';
   end if;
-  if not v_areas <@ array['clientes', 'faturamento', 'planos', 'cortesias', 'avisos', 'auditoria', 'lancamento'] then
+  if not v_areas <@ array['clientes', 'apresentacao', 'faturamento', 'planos', 'cortesias', 'avisos', 'auditoria', 'lancamento'] then
     raise exception 'aba desconhecida' using errcode = '22023';
   end if;
 

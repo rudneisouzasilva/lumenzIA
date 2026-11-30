@@ -31,6 +31,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { formatPhoneIfNumber } from "@/lib/format";
 
 export type SignupConfig = {
   appId: string;
@@ -249,7 +250,9 @@ export function WhatsappConnect({
           </span>
           <div className="min-w-0">
             <p className="font-display text-lg font-semibold">
-              {connection.displayPhone ?? "Número conectado"}
+              {connection.displayPhone
+                ? formatPhoneIfNumber(connection.displayPhone)
+                : "Número conectado"}
             </p>
             <p className="truncate text-sm text-muted-foreground">
               {connection.verifiedName

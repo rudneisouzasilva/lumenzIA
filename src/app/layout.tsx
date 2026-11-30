@@ -23,12 +23,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default:
-      "LumenzIA — assistente de IA no WhatsApp para clínicas de estética",
+    default: "LumenzIA — a recepção inteligente da sua clínica",
     template: "%s · LumenzIA",
   },
   description:
-    "Atendimento 24 horas no WhatsApp da sua clínica: responde dúvidas, envia fotos, agenda procedimentos e avisa a equipe quando precisa de um humano.",
+    "Atende seus pacientes no WhatsApp e no Instagram 24 horas: tira dúvidas, marca e lembra os horários, acompanha cada contato no funil e chama a equipe quando precisa de um humano.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

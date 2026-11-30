@@ -11,6 +11,12 @@ export const ADMIN_AREAS = [
     hint: "Lista de clínicas e a ficha de cada uma (conversas, WhatsApp, agenda, notas). Vê dados de pacientes.",
   },
   {
+    id: "apresentacao",
+    label: "Apresentação",
+    href: "/admin/apresentacao",
+    hint: "Passeio pelo painel para mostrar a LumenzIA a uma clínica. Não mostra dados de clientes.",
+  },
+  {
     id: "faturamento",
     label: "Faturamento",
     href: "/admin/faturamento",

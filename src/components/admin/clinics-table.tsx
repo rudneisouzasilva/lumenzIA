@@ -10,6 +10,7 @@ import {
   type AccessStatus,
   type ClientRow,
 } from "@/lib/admin/clinics";
+import { formatPhoneIfNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Row = ClientRow;
@@ -249,7 +250,9 @@ export function ClinicsTable({ rows }: { rows: Row[] }) {
                         label="WhatsApp"
                         value={
                           r.whatsapp_phone_number_id
-                            ? (r.whatsapp_display_phone ?? "conectado")
+                            ? r.whatsapp_display_phone
+                              ? formatPhoneIfNumber(r.whatsapp_display_phone)
+                              : "conectado"
                             : null
                         }
                       />
