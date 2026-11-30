@@ -6,6 +6,7 @@ import { AiError, generateReply, loadAssistantContext } from "@/lib/ai/engine";
 import { getActionContext } from "@/lib/painel/context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publicImageUrl } from "@/lib/storage";
+import { getTestUsage } from "@/lib/test-usage";
 
 const testSchema = z.object({
   message: z.string().trim().min(1).max(1000),
@@ -20,9 +21,6 @@ const testSchema = z.object({
   sentImageIds: z.array(z.uuid()).max(50),
 });
 
-/** Mensagens do Testar por clínica, por mês (horário de Brasília). Não conta na cota do plano. */
-const TEST_MONTHLY_LIMIT = 200;
-
 export type TestReply =
   | {
       ok: true;
@@ -30,8 +28,9 @@ export type TestReply =
       images: { id: string; url: string; description: string }[];
       toolCalls: { name: string; args: Record<string, unknown> }[];
       needsHuman: boolean;
-      /** Mensagens de teste que ainda cabem neste mês. */
-      testsLeft: number;
+      /** Mensagens de teste usadas neste mês e o limite da clínica. */
+      testsUsed: number;
+      testsLimit: number;
     }
   | { ok: false; error: string };
 
@@ -50,10 +49,21 @@ export async function testAssistant(input: unknown): Promise<TestReply> {
 
   const { message, history, sentImageIds } = parsed.data;
 
-  // Conta a mensagem antes de chamar a IA; null = o limite do mês já tinha acabado.
+  // Limite por clínica (a equipe LumenzIA muda no admin). Conta a mensagem antes de chamar a
+  // IA; null = o limite do mês já tinha acabado.
+  let limit: number;
+  try {
+    ({ limit } = await getTestUsage(ctx.clinic.id));
+  } catch (e) {
+    console.error("[testar] limite:", (e as Error).message);
+    return {
+      ok: false,
+      error: "Não foi possível testar agora. Tente de novo.",
+    };
+  }
   const { data: used, error: usageError } = await createAdminClient().rpc(
     "consume_test_message",
-    { p_clinic_id: ctx.clinic.id, p_limit: TEST_MONTHLY_LIMIT },
+    { p_clinic_id: ctx.clinic.id, p_limit: limit },
   );
   if (usageError) {
     console.error("[testar] limite:", usageError.message);
@@ -65,7 +75,10 @@ export async function testAssistant(input: unknown): Promise<TestReply> {
   if (used === null) {
     return {
       ok: false,
-      error: `O limite de ${TEST_MONTHLY_LIMIT} mensagens de teste deste mês acabou. Ele volta no dia 1º. As conversas de verdade com os pacientes continuam normalmente.`,
+      error:
+        limit === 0
+          ? "O Testar assistente está pausado para a sua clínica. Fale com a equipe LumenzIA."
+          : `O limite de ${limit} mensagens de teste deste mês acabou. Ele volta no dia 1º. As conversas de verdade com os pacientes continuam normalmente.`,
     };
   }
 
@@ -92,7 +105,8 @@ export async function testAssistant(input: unknown): Promise<TestReply> {
       })),
       toolCalls: out.toolCalls.map(({ name, args }) => ({ name, args })),
       needsHuman: out.needsHuman,
-      testsLeft: TEST_MONTHLY_LIMIT - used,
+      testsUsed: used,
+      testsLimit: limit,
     };
   } catch (e) {
     if (e instanceof AiError) return { ok: false, error: e.message };

@@ -19,6 +19,7 @@ const ACTIONS: Record<string, string> = {
   "templates.editado": "Templates editados",
   "agenda.editada": "Agenda editada",
   "assistente.ligada": "Assistente ligada",
+  "testar.limite": "Limite do Testar alterado",
   "assistente.pausada": "Assistente pausada",
   "jobs.endereco": "Endereço dos jobs",
 };

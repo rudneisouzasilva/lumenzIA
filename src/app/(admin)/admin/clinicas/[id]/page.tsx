@@ -9,6 +9,7 @@ import { AdminNote } from "@/components/admin/admin-note";
 import { AuditList } from "@/components/admin/audit-list";
 import {
   AdminAssistantToggle,
+  AdminTestLimit,
   AdminDisconnectButton,
   AgendaForm,
   ClinicTabs,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/billing/subscription";
 import { formatDateTime, formatPhone, formatPrice } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getTestUsage } from "@/lib/test-usage";
 
 export const metadata: Metadata = { title: "Clínica" };
 
@@ -77,6 +79,7 @@ async function Clinic({
     instagramRes,
     googleRes,
     ceRes,
+    testUsage,
   ] = await Promise.all([
     supabase.from("clinics").select("*").eq("id", id).maybeSingle(),
     supabase.from("integrations").select("*").eq("clinic_id", id).maybeSingle(),
@@ -122,6 +125,7 @@ async function Clinic({
       .select("status, connected_at")
       .eq("clinic_id", id)
       .maybeSingle(),
+    getTestUsage(id).catch(() => null),
   ]);
   for (const r of [
     clinicRes,
@@ -217,6 +221,16 @@ async function Clinic({
           </dl>
         ) : (
           <p className="text-sm text-muted-foreground">Nenhuma assinatura.</p>
+        )}
+        {testUsage && (
+          <div className="mt-4 border-t pt-4 text-sm">
+            <AdminTestLimit
+              key={testUsage.limit}
+              clinicId={clinic.id}
+              limit={testUsage.limit}
+              used={testUsage.used}
+            />
+          </div>
         )}
       </PanelCard>
 
