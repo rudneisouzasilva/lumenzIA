@@ -124,6 +124,15 @@ export function RelationshipSettingsForm({
             <em>{v.birthdayMessage.trim() || "[sua mensagem]"}</em> Um abraço!”
           </p>
         </div>
+        {v.birthdayEnabled && (
+          <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+            <strong className="font-medium">LGPD:</strong> a data de nascimento
+            foi informada para o agendamento. Para usá-la no parabéns, a clínica
+            precisa ter a autorização do paciente (por exemplo, na ficha de
+            cadastro ou no termo de consentimento). Quem responder SAIR deixa de
+            receber.
+          </p>
+        )}
         {v.birthdayEnabled &&
           missing(birthdayTemplate, "Parabéns de aniversário")}
       </section>
