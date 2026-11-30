@@ -18,6 +18,8 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
+      # Testes rápidos: cobrança, avisos de fora, agenda, IA e tarefas (sem banco e sem internet).
+      - run: npm test
       - run: npm run build
 
   # Sobe uma cópia completa (Supabase local com todas as migrações + build de produção) e passa
@@ -49,6 +51,8 @@ jobs:
             --override-name auth.secret_key=SUPABASE_SECRET_KEY \
             | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|SUPABASE_SECRET_KEY)=' \
             | sed 's/"//g' >> "$GITHUB_ENV"
+      # Regras do banco: separação entre clínicas, cobrança e funções protegidas (supabase/tests).
+      - run: npm run test:db
       - run: npm run e2e:seed
       - run: npm run build
       - run: npx playwright install --with-deps chromium
