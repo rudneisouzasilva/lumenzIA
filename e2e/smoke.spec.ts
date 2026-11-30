@@ -94,7 +94,7 @@ async function login(page: Page, email: string) {
   await page.waitForURL("**/verificacao**");
   for (let attempt = 0; attempt < 2; attempt++) {
     await page.locator("#mfa-code").fill(totp(secret));
-    await page.locator("button[type=submit]").click();
+    await page.getByRole("button", { name: "Confirmar" }).click();
     try {
       await page.waitForURL((url) => !url.pathname.startsWith("/verificacao"), {
         timeout: 10_000,
