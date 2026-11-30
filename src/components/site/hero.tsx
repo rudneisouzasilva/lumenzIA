@@ -37,7 +37,7 @@ export function Hero() {
             className="inline-flex items-center gap-2 rounded-full border bg-card/60 px-4 py-1.5 text-sm text-muted-foreground backdrop-blur"
           >
             <Sparkles className="size-4 text-primary" />
-            Assistente de IA para clínicas de estética
+            IA no WhatsApp e no Instagram
           </motion.span>
 
           <motion.h1
@@ -46,11 +46,11 @@ export function Hero() {
             transition={{ duration: 0.7, delay: 0.08, ease }}
             className="mt-6 font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl"
           >
-            Cada paciente respondido no WhatsApp{" "}
+            A recepção{" "}
             <span className="bg-gradient-to-r from-primary via-fuchsia-500 to-glow bg-clip-text text-transparent">
-              em segundos
-            </span>
-            , a qualquer hora.
+              inteligente
+            </span>{" "}
+            da sua clínica.
           </motion.h1>
 
           <motion.p
@@ -59,9 +59,10 @@ export function Hero() {
             transition={{ duration: 0.7, delay: 0.16, ease }}
             className="mx-auto mt-6 max-w-xl text-lg text-pretty text-muted-foreground lg:mx-0"
           >
-            A LumenzIA fala como a sua clínica: tira dúvidas, envia as fotos que
-            você aprovou, marca a avaliação na agenda e chama a equipe quando
-            precisa de um humano.
+            A LumenzIA atende seus pacientes no WhatsApp e no Instagram, a
+            qualquer hora e com o jeito da sua clínica: tira dúvidas, envia as
+            fotos que você aprovou, marca e lembra os horários, acompanha cada
+            contato e chama a equipe quando precisa de um humano.
           </motion.p>
 
           <motion.div

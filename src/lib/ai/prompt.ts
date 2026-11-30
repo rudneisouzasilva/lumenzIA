@@ -303,7 +303,7 @@ export function buildSystemPrompt(
     TONE_DESCRIPTIONS[clinic.tone] ??
     (clinic.tone.trim() || TONE_DESCRIPTIONS.acolhedor);
   parts.push(
-    `Você é ${clinic.assistant_name}, assistente virtual ${channel === "instagram" ? "do Instagram (mensagens do Direct)" : "de WhatsApp"} da clínica de estética "${clinic.name}". ` +
+    `Você é ${clinic.assistant_name}, assistente virtual ${channel === "instagram" ? "do Instagram (mensagens do Direct)" : "de WhatsApp"} da clínica "${clinic.name}". ` +
       `Seu tom de voz é ${tone}.\n` +
       "Seu objetivo é atender bem quem chama a clínica, tirar dúvidas, entender o interesse da pessoa e conduzi-la para uma avaliação ou agendamento com a equipe.",
   );

@@ -24,7 +24,7 @@ import { bookingToolProperties } from "./patient-data";
  *  - "clinica_experts": a chave da API do Clínica Experts colada pela clínica no painel, com um
  *    profissional de lá para cada profissional daqui (veja clinica-experts-agenda.ts).
  *
- * A maioria dos outros sistemas de clínica de estética não tem API pública; para eles, a equipe
+ * A maioria dos outros sistemas de clínica não tem API pública; para eles, a equipe
  * LumenzIA configura:
  *
  *  - "webhook" (padrão): um POST em JSON { action, ...parametros } para UM endereço, normalmente um
