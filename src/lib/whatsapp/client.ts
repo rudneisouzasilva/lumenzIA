@@ -2,6 +2,12 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import {
+  isConnectionLost,
+  metaErrorCode,
+  reportWhatsappLost,
+} from "@/lib/notifications/connection";
+
 /** Envio de mensagens pela WhatsApp Cloud API (Meta), com o número e o token de cada clínica. */
 
 export type Sender = { phoneNumberId: string; accessToken: string };
@@ -28,9 +34,16 @@ async function send(sender: Sender, payload: Record<string, unknown>) {
     },
   );
   if (!res.ok) {
-    throw new Error(
-      `WhatsApp API ${res.status}: ${(await res.text()).slice(0, 300)}`,
-    );
+    const body = (await res.text()).slice(0, 300);
+    const code = metaErrorCode(body);
+    // Token retirado, permissão removida ou conta bloqueada: o canal caiu, não só esta mensagem.
+    if (isConnectionLost(code)) {
+      await reportWhatsappLost(
+        sender.phoneNumberId,
+        `erro ${code} da Meta: ${body}`,
+      );
+    }
+    throw new Error(`WhatsApp API ${res.status}: ${body}`);
   }
 }
 

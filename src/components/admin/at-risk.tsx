@@ -48,6 +48,11 @@ export function clinicRisks(r: Row, now = currentTime()): Risk[] {
       label: `${Math.round((used / quota) * 100)}% da cota usada`,
       weight: 60,
     });
+  if (r.whatsappLostAt)
+    risks.push({
+      label: `WhatsApp desconectou (${formatDate(r.whatsappLostAt)}), precisa conectar de novo`,
+      weight: 95,
+    });
   if (!r.whatsapp_phone_number_id)
     risks.push({ label: "WhatsApp não conectado", weight: 50 });
   else {
@@ -69,8 +74,15 @@ export function clinicRisks(r: Row, now = currentTime()): Risk[] {
       label: "Agenda conectada, mas a assistente não usa",
       weight: 35,
     });
-  if (!r.instagram)
+  if (r.instagramDropped && !r.instagram)
+    risks.push({
+      label: "Instagram desconectou, precisa conectar de novo",
+      weight: 70,
+    });
+  else if (!r.instagram)
     risks.push({ label: "Instagram não conectado", weight: 30 });
+  else if (r.instagramExpiring)
+    risks.push({ label: "Conexão do Instagram perto de vencer", weight: 65 });
   return risks.sort((a, b) => b.weight - a.weight);
 }
 
