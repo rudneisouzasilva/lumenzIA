@@ -152,6 +152,11 @@ export const listSchemas = {
       .min(5, "A duração mínima é de 5 minutos.")
       .max(720, "A duração máxima é de 12 horas."),
     kind: z.enum(SERVICE_KINDS, "Escolha o tipo."),
+    /** Qual avaliação vale para este procedimento ("" = qualquer avaliação). */
+    required_evaluation_id: z
+      .union([z.uuid(), z.literal(""), z.null()])
+      .optional()
+      .transform((v) => v || null),
   }),
   professionals: z.object({
     name: required("o nome", 120),
@@ -177,7 +182,7 @@ export const LIST_COLUMNS: Record<ListKind, string> = {
   faqs: "id, question, answer",
   ai_questions: "id, question",
   contact_reasons: "id, name, description",
-  services: "id, name, duration_minutes, kind",
+  services: "id, name, duration_minutes, kind, required_evaluation_id",
   professionals: "id, name",
 };
 
@@ -189,4 +194,10 @@ export const imageDescriptionSchema = z.object({
     .trim()
     .min(3, "Diga quando a assistente deve enviar esta foto.")
     .max(500, "Use no máximo 500 caracteres."),
+  /** Fotos com o mesmo álbum vão juntas quando a assistente escolhe uma delas. */
+  album: z
+    .string()
+    .trim()
+    .max(60, "Use no máximo 60 caracteres no nome do álbum.")
+    .default(""),
 });

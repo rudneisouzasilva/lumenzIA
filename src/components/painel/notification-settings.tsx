@@ -198,7 +198,7 @@ export function NotificationSettingsForm({
           <h3 className="text-sm font-semibold">Avisos para a equipe</h3>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Quando um paciente pede para falar com uma pessoa (ou a assistente
-            não consegue ajudar) e quando o limite de mensagens do plano acaba.
+            não consegue ajudar) ou quando o limite de mensagens do plano acaba.
             O aviso também aparece no painel, em Conversas.
           </p>
         </div>

@@ -4,6 +4,7 @@ import { Building2 } from "lucide-react";
 
 import { AccessSync } from "@/components/painel/access-store";
 import { ChatLauncher } from "@/components/painel/chat-launcher";
+import { GuidedTour } from "@/components/painel/guided-tour";
 import { PendingWatcher } from "@/components/painel/pending-watcher";
 import { ServiceWorkerRegister } from "@/components/painel/service-worker";
 import { PanelShell } from "@/components/painel/shell";
@@ -36,6 +37,9 @@ export default function PanelLayout({ children }: LayoutProps<"/painel">) {
       }
     >
       <ServiceWorkerRegister />
+      <Suspense>
+        <GuidedTour />
+      </Suspense>
       {children}
     </PanelShell>
   );

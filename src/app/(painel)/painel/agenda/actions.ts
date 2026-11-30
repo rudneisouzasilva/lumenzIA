@@ -24,6 +24,33 @@ const calendarsSchema = z.object({
 
 type Admin = ReturnType<typeof createAdminClient>;
 
+/**
+ * Ao escolher a primeira agenda, a assistente já passa a usá-la: sem isso, a clínica conectava,
+ * escolhia a agenda e a IA continuava sem consultar horários porque faltava ligar a chave.
+ * Só liga se nenhuma agenda estiver em uso (não troca uma que a clínica já escolheu).
+ */
+async function enableIfNone(
+  admin: Admin,
+  clinicId: string,
+  mode: "google" | "clinica_experts",
+) {
+  const { data } = await admin
+    .from("integrations")
+    .select("enabled")
+    .eq("clinic_id", clinicId)
+    .maybeSingle();
+  if (!data || data.enabled) return;
+  const { error } = await admin
+    .from("integrations")
+    .update({
+      mode,
+      enabled: true,
+      provider_name: mode === "google" ? "Google Agenda" : "Clínica Experts",
+    })
+    .eq("clinic_id", clinicId);
+  if (error) console.error("[agenda] ligar sozinha:", error.message);
+}
+
 async function chosenCalendars(admin: Admin, clinicId: string) {
   const [{ data: integration }, { data: professionals }] = await Promise.all([
     admin
@@ -135,6 +162,8 @@ export async function saveGoogleCalendars(input: unknown): Promise<FormResult> {
       .update({ enabled: false })
       .eq("clinic_id", ctx.clinic.id)
       .eq("mode", "google");
+  } else {
+    await enableIfNone(admin, ctx.clinic.id, "google");
   }
   refresh();
   return { ok: true };
@@ -395,6 +424,8 @@ export async function saveClinicaExpertsProfessionals(
       .update({ enabled: false })
       .eq("clinic_id", ctx.clinic.id)
       .eq("mode", "clinica_experts");
+  } else {
+    await enableIfNone(admin, ctx.clinic.id, "clinica_experts");
   }
   refresh();
   return { ok: true };

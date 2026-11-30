@@ -333,8 +333,8 @@ export function TestChat({
         <PanelCard title="Agenda">
           <p className="text-sm text-muted-foreground">
             {agendaConnected
-              ? "A agenda está conectada. Aqui no teste ela é só simulada: você vê o que a assistente consultaria ou marcaria, sem mexer na agenda de verdade."
-              : "A agenda ainda não está conectada, então a assistente não consulta horários. A equipe LumenzIA faz essa conexão para você."}
+              ? "A agenda está conectada. Os horários livres que a assistente oferece aqui são os reais da agenda. Marcar, remarcar e cancelar são só simulados: nada muda na agenda de verdade."
+              : "A agenda ainda não está ligada, então a assistente não consulta horários. Conecte e ligue a agenda na tela Agenda."}
           </p>
         </PanelCard>
       </div>

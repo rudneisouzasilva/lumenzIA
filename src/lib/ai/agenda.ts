@@ -644,3 +644,48 @@ export async function callAgenda(
   }
   return result;
 }
+
+const WEEKDAY_LABELS = [
+  "domingo",
+  "segunda-feira",
+  "terça-feira",
+  "quarta-feira",
+  "quinta-feira",
+  "sexta-feira",
+  "sábado",
+];
+
+/** "2026-12-01" ou "2026-12-01T10:00" → "terça-feira, 01/12". null se não for uma data. */
+export function weekdayLabel(value: unknown) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(String(value ?? ""));
+  if (!m) return null;
+  const date = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12));
+  if (Number.isNaN(date.getTime()) || date.getUTCDate() !== +m[3]) return null;
+  return `${WEEKDAY_LABELS[date.getUTCDay()]}, ${m[3]}/${m[2]}`;
+}
+
+/**
+ * Acrescenta o dia da semana a cada data devolvida pela agenda ("data_hora" →
+ * "data_hora_dia": "terça-feira, 01/12"), para a IA não precisar calcular e errar.
+ */
+export function withWeekdays(result: AgendaResult): AgendaResult {
+  const walk = (value: unknown, depth: number): unknown => {
+    if (depth > 5) return value;
+    if (Array.isArray(value)) return value.map((v) => walk(v, depth + 1));
+    if (!value || typeof value !== "object") return value;
+    const out: Record<string, unknown> = {};
+    for (const [key, v] of Object.entries(value)) {
+      out[key] = walk(v, depth + 1);
+      if (
+        typeof v === "string" &&
+        /^(data|horario|inicio|fim)/.test(key) &&
+        !key.endsWith("_dia")
+      ) {
+        const label = weekdayLabel(v);
+        if (label) out[`${key}_dia`] = label;
+      }
+    }
+    return out;
+  };
+  return walk(result, 0) as AgendaResult;
+}

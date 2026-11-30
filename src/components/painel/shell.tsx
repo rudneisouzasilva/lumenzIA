@@ -37,7 +37,11 @@ const WIDE_ROUTES = [
   "/painel/relatorios",
   "/painel/analise",
   "/painel/motivos",
+  "/painel/oportunidades",
 ];
+
+// O quadro do funil usa a tela inteira: as colunas dividem o espaço e cabem sem rolar para o lado.
+const FULL_ROUTES = ["/painel/funil"];
 
 // A barra lateral recolhida é uma preferência do navegador (não precisa ir para o banco).
 const COLLAPSED_KEY = "lumenzia:sidebar-collapsed";
@@ -80,6 +84,7 @@ export function PanelShell({
 }) {
   const pathname = usePathname();
   const wide = WIDE_ROUTES.some((r) => isActive(pathname, r));
+  const full = FULL_ROUTES.some((r) => isActive(pathname, r));
   const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -154,6 +159,7 @@ export function PanelShell({
                 onClick={() => setSearchOpen(true)}
                 className="gap-2 text-muted-foreground sm:w-56 sm:justify-start"
                 aria-label="Buscar no painel"
+                data-tour="busca"
               >
                 <Search />
                 <span className="hidden sm:inline">Buscar…</span>
@@ -179,7 +185,7 @@ export function PanelShell({
         <main
           className={cn(
             "relative mx-auto w-full flex-1 px-4 py-8 sm:px-6 sm:py-10",
-            wide ? "max-w-7xl" : "max-w-4xl",
+            full ? "max-w-none" : wide ? "max-w-7xl" : "max-w-4xl",
           )}
         >
           <div
@@ -211,6 +217,14 @@ export function PanelShell({
   );
 }
 
+/** "Dia a dia" → "dia-a-dia": o passeio guiado acha cada grupo do menu por este nome. */
+const tourId = (title: string) =>
+  title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, "-");
+
 function SidebarNav({
   collapsed = false,
   onNavigate,
@@ -227,7 +241,7 @@ function SidebarNav({
     <nav className="flex flex-1 flex-col overflow-y-auto px-3 py-4">
       <div className="flex-1 space-y-6">
         {sections.map((section) => (
-          <div key={section.title}>
+          <div key={section.title} data-tour={tourId(section.title)}>
             <p
               className={cn(
                 "mb-2 px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase",
@@ -250,7 +264,7 @@ function SidebarNav({
         ))}
       </div>
       {/* A conta fica no rodapé: é usada de vez em quando, não no dia a dia. */}
-      <ul className="mt-6 space-y-1 border-t pt-4">
+      <ul className="mt-6 space-y-1 border-t pt-4" data-tour="conta">
         {NAV_FOOTER.filter((item) => visibleFor(access, item.href)).map(
           (item) => (
             <NavLink

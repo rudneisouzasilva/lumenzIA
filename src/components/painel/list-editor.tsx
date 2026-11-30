@@ -53,6 +53,11 @@ type FieldDef = {
   placeholder?: string;
   maxLength?: number;
   options?: { value: string; label: string }[];
+  /** Opções que dependem dos outros itens da lista (ex.: as avaliações cadastradas). */
+  optionsFrom?: (items: ListItem[]) => { value: string; label: string }[];
+  /** Mostra o campo só quando faz sentido para o que já foi preenchido. */
+  showIf?: (values: Values, items: ListItem[]) => boolean;
+  hint?: string;
 };
 
 type ListConfig = {
@@ -61,7 +66,7 @@ type ListConfig = {
   defaults: Values;
   empty: string;
   title: (item: Values) => string;
-  subtitle?: (item: Values) => string;
+  subtitle?: (item: Values, items: ListItem[]) => string;
   suggestions?: Values[];
 };
 
@@ -172,15 +177,38 @@ const LIST_CONFIG: Record<ListKind, ListConfig> = {
           label: SERVICE_KIND_LABELS[k],
         })),
       },
+      {
+        name: "required_evaluation_id",
+        label: "Avaliação exigida",
+        type: "select",
+        optionsFrom: (items) => [
+          { value: "", label: "Qualquer avaliação" },
+          ...items
+            .filter((i) => i.kind === "avaliacao")
+            .map((i) => ({ value: String(i.id), label: String(i.name) })),
+        ],
+        showIf: (values, items) =>
+          values.kind === "procedimento" &&
+          items.some((i) => i.kind === "avaliacao"),
+        hint: "Vale quando a clínica exige avaliação antes dos procedimentos (opção acima). Ex.: micropigmentação só com a avaliação de micro.",
+      },
     ],
-    defaults: { name: "", duration_minutes: 60, kind: "procedimento" },
+    defaults: {
+      name: "",
+      duration_minutes: 60,
+      kind: "procedimento",
+      required_evaluation_id: "",
+    },
     empty:
       "Os procedimentos que a assistente pode agendar. A duração define quanto tempo ela reserva na agenda.",
     title: (i) => String(i.name),
-    subtitle: (i) =>
+    subtitle: (i, items) =>
       [
         formatDuration(Number(i.duration_minutes)),
         i.kind !== "procedimento" && SERVICE_KIND_LABELS[i.kind as ServiceKind],
+        i.kind === "procedimento" &&
+          i.required_evaluation_id &&
+          `exige ${items.find((e) => e.id === i.required_evaluation_id)?.name ?? "avaliação"}`,
       ]
         .filter(Boolean)
         .join(" · "),
@@ -310,6 +338,7 @@ export function ListEditor({
             <Row
               key={item.id}
               kind={kind}
+              items={items}
               item={item}
               config={config}
               editing={editing === item.id}
@@ -345,6 +374,7 @@ export function ListEditor({
           >
             <ItemForm
               kind={kind}
+              items={items}
               config={config}
               initial={draft}
               submitLabel="Adicionar"
@@ -398,6 +428,7 @@ export function ListEditor({
 
 function Row({
   kind,
+  items,
   item,
   config,
   editing,
@@ -411,6 +442,7 @@ function Row({
   onMove,
 }: {
   kind: ListKind;
+  items: ListItem[];
   item: ListItem;
   config: ListConfig;
   editing: boolean;
@@ -425,7 +457,7 @@ function Row({
 }) {
   const controls = useDragControls();
   const [confirming, setConfirming] = useState(false);
-  const subtitle = config.subtitle?.(item);
+  const subtitle = config.subtitle?.(item, items);
 
   return (
     <Reorder.Item
@@ -446,6 +478,7 @@ function Row({
         <div className="p-4">
           <ItemForm
             kind={kind}
+            items={items}
             config={config}
             initial={item}
             submitLabel="Salvar"
@@ -537,6 +570,7 @@ function Row({
 }
 
 function ItemForm({
+  items,
   config,
   initial,
   submitLabel,
@@ -545,6 +579,7 @@ function ItemForm({
   kind,
 }: {
   kind: ListKind;
+  items: ListItem[];
   config: ListConfig;
   initial: Values;
   submitLabel: string;
@@ -585,7 +620,8 @@ function ItemForm({
         )}
       >
         {config.fields.map((f, i) =>
-          f.type === "select" ? (
+          f.showIf && !f.showIf(current as Values, items) ? null : f.type ===
+            "select" ? (
             <div key={f.name} className="grid gap-2 sm:col-span-2">
               <Label htmlFor={`list-${f.name}`}>{f.label}</Label>
               <select
@@ -593,12 +629,15 @@ function ItemForm({
                 className={selectClassName}
                 {...form.register(f.name)}
               >
-                {f.options?.map((o) => (
+                {(f.optionsFrom?.(items) ?? f.options)?.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
                   </option>
                 ))}
               </select>
+              {f.hint && (
+                <p className="text-xs text-muted-foreground">{f.hint}</p>
+              )}
             </div>
           ) : f.type === "textarea" ? (
             <TextareaField
