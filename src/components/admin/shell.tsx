@@ -13,6 +13,7 @@ import {
   BellRing,
   Building2,
   Gift,
+  Handshake,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -44,9 +45,15 @@ type NavItem = {
 
 const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
-    title: "Clientes",
+    title: "Comercial",
     items: [
       { href: "/admin", label: "Clientes", icon: Building2, area: "clientes" },
+      {
+        href: "/admin/vendas",
+        label: "Vendas",
+        icon: Handshake,
+        area: "vendas",
+      },
       {
         href: "/admin/apresentacao",
         label: "Apresentação",

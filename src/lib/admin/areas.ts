@@ -11,6 +11,12 @@ export const ADMIN_AREAS = [
     hint: "Lista de clínicas e a ficha de cada uma (dona, plano, WhatsApp, agenda, notas). Não vê conversas nem dados de pacientes.",
   },
   {
+    id: "vendas",
+    label: "Vendas",
+    href: "/admin/vendas",
+    hint: "Quem se cadastrou e não assinou, cortesias e cancelamentos, com responsável, próximo contato e quem vendeu. Não vê dados de pacientes.",
+  },
+  {
     id: "apresentacao",
     label: "Apresentação",
     href: "/admin/apresentacao",
@@ -57,6 +63,9 @@ export const ADMIN_AREAS = [
 export type AdminArea = (typeof ADMIN_AREAS)[number]["id"];
 /** 'equipe' é a aba de gerenciar quem entra no admin: só do dono principal, nunca é liberada. */
 export type AdminSection = AdminArea | "equipe";
+
+/** Abas de quem cuida da parte comercial (botão "Vendedor" na tela Quem acessa). */
+export const SELLER_AREAS: AdminArea[] = ["vendas", "apresentacao"];
 
 export const ADMIN_AREA_IDS = ADMIN_AREAS.map((a) => a.id) as AdminArea[];
 

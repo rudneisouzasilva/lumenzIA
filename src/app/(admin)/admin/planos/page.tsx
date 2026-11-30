@@ -5,6 +5,7 @@ import { Tags } from "lucide-react";
 import { PlansEditor } from "@/components/admin/plans-editor";
 import { PageHeader, PanelCard, PanelSkeleton } from "@/components/painel/page";
 import { getAdminContext } from "@/lib/admin/context";
+import { INTERNAL_PLAN_CODE } from "@/lib/admin/sales";
 
 export const metadata: Metadata = { title: "Planos" };
 
@@ -28,6 +29,8 @@ async function Plans() {
   const { data, error } = await supabase
     .from("plans")
     .select("id, name, price_cents, message_quota, active")
+    // O plano da clínica interna da LumenzIA não é vendido.
+    .neq("code", INTERNAL_PLAN_CODE)
     .order("sort_order");
   if (error) throw new Error(error.message);
 

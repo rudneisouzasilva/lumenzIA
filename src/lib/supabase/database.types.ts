@@ -586,6 +586,7 @@ export type Database = {
           id: string;
           is_active: boolean;
           instagram_ai_active: boolean;
+          is_internal: boolean;
           name: string;
           past_conversations: string;
           reminder_by_email: boolean;
@@ -638,6 +639,7 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           instagram_ai_active?: boolean;
+          is_internal?: boolean;
           name: string;
           past_conversations?: string;
           reminder_by_email?: boolean;
@@ -689,6 +691,7 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           instagram_ai_active?: boolean;
+          is_internal?: boolean;
           name?: string;
           past_conversations?: string;
           reminder_by_email?: boolean;
@@ -1718,6 +1721,39 @@ export type Database = {
           },
         ];
       };
+      sales_followups: {
+        Row: {
+          assigned_to: string | null;
+          clinic_id: string;
+          next_contact_on: string | null;
+          note: string;
+          sold_at: string | null;
+          sold_by: string | null;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          assigned_to?: string | null;
+          clinic_id: string;
+          next_contact_on?: string | null;
+          note?: string;
+          sold_at?: string | null;
+          sold_by?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          assigned_to?: string | null;
+          clinic_id?: string;
+          next_contact_on?: string | null;
+          note?: string;
+          sold_at?: string | null;
+          sold_by?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           admin_areas: string[] | null;
@@ -2064,7 +2100,50 @@ export type Database = {
             Database["public"]["Enums"]["subscription_status"] | null;
           whatsapp_display_phone: string | null;
           whatsapp_phone_number_id: string | null;
+          is_internal: boolean;
         }[];
+      };
+      admin_sales: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          id: string;
+          name: string;
+          created_at: string;
+          owner_name: string | null;
+          owner_email: string | null;
+          owner_phone: string | null;
+          plan_name: string | null;
+          plan_price_cents: number | null;
+          subscription_status:
+            Database["public"]["Enums"]["subscription_status"] | null;
+          current_period_end: string | null;
+          grace_until: string | null;
+          is_grant: boolean | null;
+          whatsapp_connected: boolean;
+          instagram_connected: boolean;
+          assistant_on: boolean;
+          messages_used: number | null;
+          message_quota: number | null;
+          assigned_to: string | null;
+          next_contact_on: string | null;
+          note: string;
+          sold_by: string | null;
+          sold_at: string | null;
+        }[];
+      };
+      admin_sales_save: {
+        Args: {
+          p_clinic_id: string;
+          p_assigned_to: string | null;
+          p_next_contact_on: string | null;
+          p_note: string;
+          p_sold_by: string | null;
+        };
+        Returns: undefined;
+      };
+      admin_set_internal: {
+        Args: { p_clinic_id: string; p_internal: boolean };
+        Returns: undefined;
       };
       apply_stage_rule: {
         Args: { p_contact_id: string; p_rule: string };

@@ -68,6 +68,7 @@ const ADMIN = [
   "/admin/faturamento",
   "/admin/lancamento",
   "/admin/planos",
+  "/admin/vendas",
 ];
 
 /** Telas que a equipe de teste pode abrir (seed: Conversas e Funil). */
@@ -172,7 +173,13 @@ test("admin só com Faturamento: as outras abas não abrem nem somem do menu à 
   // O menu do admin fica na lateral (no celular, numa janela aberta pelo botão de menu).
   const nav = page.getByRole("navigation", { name: "Menu da equipe" });
   await expect(nav.getByRole("link", { name: "Faturamento" })).toBeVisible();
-  for (const name of ["Clientes", "Planos", "Cortesias", "Quem acessa"])
+  for (const name of [
+    "Clientes",
+    "Vendas",
+    "Planos",
+    "Cortesias",
+    "Quem acessa",
+  ])
     await expect(nav.getByRole("link", { name })).toHaveCount(0);
   for (const path of ADMIN.filter((p) => p !== "/admin/faturamento")) {
     await page.goto(path);

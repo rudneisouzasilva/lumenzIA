@@ -56,7 +56,7 @@ async function Billing() {
     supabase
       .from("subscriptions")
       .select(
-        "id, clinic_id, status, is_grant, current_period_end, grace_until, updated_at, plans(name, price_cents), clinics(name)",
+        "id, clinic_id, status, is_grant, current_period_end, grace_until, updated_at, plans(name, price_cents), clinics(name, is_internal)",
       ),
     supabase
       .from("payments")
@@ -68,7 +68,8 @@ async function Billing() {
   ]);
   if (subsRes.error) throw new Error(subsRes.error.message);
   if (paymentsRes.error) throw new Error(paymentsRes.error.message);
-  const subs = subsRes.data;
+  // A clínica interna da LumenzIA não paga e não conta como cortesia.
+  const subs = subsRes.data.filter((s) => !s.clinics?.is_internal);
   const payments = paymentsRes.data;
 
   const now = currentTime();

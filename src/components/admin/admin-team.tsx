@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Crown, Loader2, Pencil, UserPlus } from "lucide-react";
+import { Crown, Handshake, Loader2, Pencil, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -12,7 +12,12 @@ import { FieldError } from "@/components/painel/form-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ADMIN_AREAS, areaLabel, type AdminArea } from "@/lib/admin/areas";
+import {
+  ADMIN_AREAS,
+  SELLER_AREAS,
+  areaLabel,
+  type AdminArea,
+} from "@/lib/admin/areas";
 import { cn } from "@/lib/utils";
 
 export type TeamMember = {
@@ -46,8 +51,17 @@ function AreaPicker({
     );
   return (
     <fieldset className="grid gap-2 sm:grid-cols-2">
-      <legend className="mb-2 text-sm font-medium">
+      <legend className="mb-2 flex w-full flex-wrap items-center justify-between gap-2 text-sm font-medium">
         Quais abas essa pessoa pode abrir
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => onChange([...SELLER_AREAS])}
+        >
+          <Handshake />
+          Vendedor
+        </Button>
       </legend>
       {ADMIN_AREAS.map((a) => {
         const checked = value.includes(a.id);
