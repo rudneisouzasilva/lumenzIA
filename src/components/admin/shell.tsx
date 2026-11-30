@@ -1,6 +1,11 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -10,6 +15,8 @@ import {
   Gift,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Presentation,
   Tags,
   Rocket,
@@ -105,6 +112,38 @@ function isActive(pathname: string, href: string) {
 
 /** Fecha o menu do celular quando a pessoa escolhe uma aba. */
 const CloseMobileNav = createContext<(() => void) | null>(null);
+/** Menu lateral recolhido: só os ícones. */
+const NavCollapsed = createContext(false);
+
+// Menu recolhido é preferência do navegador (como no painel da clínica, mas guardada à parte).
+const COLLAPSED_KEY = "lumenzia:admin-menu-collapsed";
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+function readCollapsed() {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsed(value: boolean) {
+  try {
+    localStorage.setItem(COLLAPSED_KEY, value ? "1" : "0");
+  } catch {
+    // Navegação privada: a preferência só vale até recarregar.
+  }
+  listeners.forEach((l) => l());
+}
 
 /** Moldura do painel da equipe LumenzIA: menu lateral (como o painel da clínica). */
 export function AdminShell({
@@ -119,13 +158,46 @@ export function AdminShell({
   clinicLink?: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
   return (
     <div className="flex min-h-svh flex-1">
-      <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col border-r bg-card/50 backdrop-blur-xl md:flex">
-        <div className="flex h-16 items-center gap-2 px-4">
-          <Brand />
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-svh shrink-0 flex-col border-r bg-card/50 backdrop-blur-xl transition-[width] duration-300 md:flex",
+          collapsed ? "w-[4.5rem]" : "w-60",
+        )}
+      >
+        <div
+          className={cn(
+            "flex h-16 items-center gap-2 overflow-hidden px-4",
+            collapsed && "justify-center px-0",
+          )}
+        >
+          {collapsed ? (
+            <Link href="/admin" aria-label="Início do admin">
+              <LogoMark className="shrink-0" />
+            </Link>
+          ) : (
+            <Brand />
+          )}
         </div>
-        {nav}
+        <NavCollapsed.Provider value={collapsed}>{nav}</NavCollapsed.Provider>
+        <div className="border-t p-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => writeCollapsed(!collapsed)}
+            className={cn(
+              "w-full justify-start text-muted-foreground",
+              collapsed && "justify-center",
+            )}
+            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+            title={collapsed ? "Expandir menu" : undefined}
+          >
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+            {!collapsed && "Recolher menu"}
+          </Button>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
@@ -224,6 +296,8 @@ function AdminNav({
   areas: readonly string[];
 }) {
   const close = useContext(CloseMobileNav);
+  // No celular o menu abre inteiro, mesmo com a lateral recolhida no computador.
+  const collapsed = useContext(NavCollapsed) && !close;
   const groups = NAV_GROUPS.map((g) => ({
     ...g,
     items: g.items.filter((item) => areas.includes(item.area)),
@@ -235,7 +309,12 @@ function AdminNav({
     >
       {groups.map((group) => (
         <div key={group.title} role="group" aria-label={group.title}>
-          <p className="mb-2 px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          <p
+            className={cn(
+              "mb-2 px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase",
+              collapsed && "sr-only",
+            )}
+          >
             {group.title}
           </p>
           <ul className="space-y-1">
@@ -248,8 +327,10 @@ function AdminNav({
                     href={item.href}
                     onClick={close ?? undefined}
                     aria-current={active ? "page" : undefined}
+                    title={collapsed ? item.label : undefined}
                     className={cn(
                       "relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
+                      collapsed && "justify-center px-0",
                       active
                         ? "font-medium text-primary"
                         : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -268,7 +349,14 @@ function AdminNav({
                       />
                     )}
                     <Icon className="relative size-4 shrink-0" />
-                    <span className="relative truncate">{item.label}</span>
+                    <span
+                      className={cn(
+                        "relative truncate",
+                        collapsed && "sr-only",
+                      )}
+                    >
+                      {item.label}
+                    </span>
                   </Link>
                 </li>
               );
