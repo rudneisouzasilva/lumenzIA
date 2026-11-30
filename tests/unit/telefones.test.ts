@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { maskBrPhone } from "@/components/auth/phone-field";
-import { formatPhone, normalizeTypedPhone } from "@/lib/format";
+import { formatPhone, normalizePhone, normalizeTypedPhone } from "@/lib/format";
 import { splitPhone } from "@/lib/phone-countries";
 
 describe("telefone das pessoas cadastradas", () => {
@@ -39,6 +39,17 @@ describe("telefone das pessoas cadastradas", () => {
     });
     expect(splitPhone("15551234567").country.iso).toBe("US");
     expect(splitPhone("").country.iso).toBe("BR");
+  });
+
+  it("número que o paciente passa no Instagram", () => {
+    // Sem "+": Brasil.
+    expect(normalizePhone("13 99703-3517")).toBe("5513997033517");
+    // Com "+": já vem com o código do país (EUA não vira DDD 13).
+    expect(normalizePhone("+1 305 555-1234")).toBe("13055551234");
+    expect(normalizePhone("+351 912 345 678")).toBe("351912345678");
+    expect(normalizePhone("00351 912 345 678")).toBe("351912345678");
+    expect(normalizePhone("+55 (13) 99703-3517")).toBe("5513997033517");
+    expect(normalizePhone("+12")).toBeNull();
   });
 
   it("máscara do Brasil enquanto digita", () => {

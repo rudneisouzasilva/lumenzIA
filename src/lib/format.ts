@@ -119,9 +119,18 @@ export function samePhone(a: string, b: string) {
   return Boolean(other) && phoneVariants(a).includes(other);
 }
 
-/** "(41) 99999-0000" → "5541999990000". Sem o código do país, considera Brasil. */
+/**
+ * "(41) 99999-0000" → "5541999990000". Sem o código do país, considera Brasil.
+ * Com "+" (ou "00") na frente, o número já traz o código do país e fica como veio:
+ * "+1 305 555-1234" → "13055551234" (sem o "+", seria lido como DDD 13 do Brasil).
+ */
 export function normalizePhone(raw: string) {
-  const digits = raw.replace(/\D/g, "");
+  const text = raw.trim();
+  const digits = text.replace(/\D/g, "");
+  if (text.startsWith("+") || text.startsWith("00")) {
+    const intl = text.startsWith("+") ? digits : digits.slice(2);
+    return /^[1-9]\d{7,14}$/.test(intl) ? intl : null;
+  }
   if (digits.length === 10 || digits.length === 11) return `55${digits}`;
   return /^\d{12,15}$/.test(digits) ? digits : null;
 }

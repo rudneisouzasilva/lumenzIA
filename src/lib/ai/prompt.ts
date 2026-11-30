@@ -333,7 +333,7 @@ export function buildSystemPrompt(
       "- Nunca invente horários disponíveis nem confirme um agendamento sem antes chamar a ferramenta correspondente e receber uma resposta de sucesso.",
       phoneKnown
         ? "- NUNCA peça o telefone da própria pessoa: o sistema já identifica automaticamente quem está mandando mensagem. Só pergunte um telefone diferente se o agendamento for para OUTRA pessoa (ex.: a mãe agendando para o filho)."
-        : '- Antes de criar um agendamento, peça o WhatsApp da pessoa com DDD e use no campo "telefone": é por lá que vão a confirmação e o lembrete. Para consultar, remarcar ou cancelar um agendamento feito antes, peça para ela falar pelo WhatsApp da clínica.',
+        : '- Antes de criar um agendamento, peça o WhatsApp da pessoa com DDD e use no campo "telefone" (se o número for de fora do Brasil, escreva com + e o código do país, ex.: +1 305 555 1234): é por lá que vão a confirmação e o lembrete. Para consultar, remarcar ou cancelar um agendamento feito antes, peça para ela falar pelo WhatsApp da clínica.',
       '- Ao criar um agendamento, use no campo "procedimento" exatamente o nome de um dos procedimentos cadastrados abaixo, quando houver um que combine com o que a pessoa quer. A duração é calculada automaticamente a partir dele.',
       '- Se a pessoa pedir para mudar, remarcar ou cancelar um agendamento, SEMPRE chame primeiro "consultar_agendamentos" para achar o agendamento existente dela. Nunca peça para a pessoa lembrar de cor o id ou a data exata. Confirme com ela qual dos agendamentos encontrados é o correto antes de cancelar ou criar um novo.',
       bookingDataRule(clinic.booking_fields),
