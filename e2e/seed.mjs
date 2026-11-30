@@ -3,7 +3,7 @@
 // gravar nada no banco de produção.
 //
 // Cria: dona (clínica com plano liberado, 2 procedimentos e 2 conversas), equipe (só Conversas e
-// Funil, na clínica da dona), admin (sem clínica) e a dona de outra clínica (plano liberado, sem
+// Funil, na clínica da dona), admin (sem clínica), financeiro (admin só com a aba Faturamento) e a dona de outra clínica (plano liberado, sem
 // pacientes), para conferir que uma clínica não vê a outra. Senha de todos: E2E_PASSWORD.
 
 import { createClient } from "@supabase/supabase-js";
@@ -40,6 +40,7 @@ const owner = await user("dona@teste.local", "Clínica Teste");
 const staff = await user("equipe@teste.local", "Clínica da Equipe");
 const admin = await user("admin@teste.local", "Clínica do Admin");
 const otherOwner = await user("outra@teste.local", "Outra Clínica");
+const finance = await user("financeiro@teste.local", "Clínica do Financeiro");
 
 const clinic = must(
   await db
@@ -49,8 +50,8 @@ const clinic = must(
     .single(),
 ).clinic_id;
 
-// Equipe e admin não ficam com a clínica criada no cadastro.
-for (const id of [staff, admin]) {
+// Equipe, admin e financeiro não ficam com a clínica criada no cadastro.
+for (const id of [staff, admin, finance]) {
   const { clinic_id } = must(
     await db
       .from("clinic_members")
@@ -69,6 +70,13 @@ must(
   }),
 );
 must(await db.from("profiles").update({ is_admin: true }).eq("id", admin));
+// Alguém da equipe LumenzIA que só pode abrir a aba Faturamento do admin.
+must(
+  await db
+    .from("profiles")
+    .update({ is_admin: true, admin_areas: ["faturamento"] })
+    .eq("id", finance),
+);
 
 const plan = must(
   await db.from("plans").select("id").order("id").limit(1).single(),

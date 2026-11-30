@@ -1669,6 +1669,7 @@ export type Database = {
       };
       profiles: {
         Row: {
+          admin_areas: string[] | null;
           created_at: string;
           full_name: string;
           id: string;
@@ -1678,6 +1679,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          admin_areas?: string[] | null;
           created_at?: string;
           full_name?: string;
           id: string;
@@ -1686,6 +1688,7 @@ export type Database = {
           phone?: string | null;
         };
         Update: {
+          admin_areas?: string[] | null;
           created_at?: string;
           full_name?: string;
           id?: string;
@@ -1952,10 +1955,29 @@ export type Database = {
         Args: { p_clinic_id: string; p_messages: number; p_progress: number };
         Returns: undefined;
       };
+      admin_my_areas: { Args: Record<PropertyKey, never>; Returns: string[] };
+      admin_team: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          admin_areas: string[] | null;
+          email: string;
+          full_name: string;
+          invited_pending: boolean;
+          is_owner: boolean;
+          last_sign_in_at: string | null;
+          user_id: string;
+        }[];
+      };
+      admin_team_remove: { Args: { p_user_id: string }; Returns: undefined };
+      admin_team_set: {
+        Args: { p_areas: string[]; p_email: string };
+        Returns: string | null;
+      };
       admin_alert_emails: {
         Args: Record<PropertyKey, never>;
         Returns: string[];
       };
+      admin_can: { Args: { p_area: string }; Returns: boolean };
       admin_clinic_members: {
         Args: { p_clinic_id: string };
         Returns: {
@@ -2133,6 +2155,8 @@ export type Database = {
       invoke_cron_route: { Args: { p_path: string }; Returns: number };
       is_clinic_owner: { Args: { p_clinic_id: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_admin_owner: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_lumenzia_team: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_clinic_member: { Args: { p_clinic_id: string }; Returns: boolean };
       launch_status: { Args: { p_cron_secret: string }; Returns: Json };
       member_can: {

@@ -32,7 +32,7 @@ export async function panelRedirect(
     .maybeSingle();
   if (error) return null;
   if (!data?.clinics) {
-    const { data: isAdmin } = await supabase.rpc("is_admin");
+    const { data: isAdmin } = await supabase.rpc("is_lumenzia_team");
     return isAdmin ? "/admin" : "/assinatura";
   }
   if (!data.clinics.subscriptions.some((s) => isSubscriptionActive(s))) {

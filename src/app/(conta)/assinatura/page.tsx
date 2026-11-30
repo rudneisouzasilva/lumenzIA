@@ -71,7 +71,7 @@ async function SubscriptionView({
 
   if (!clinic) {
     // Conta só da equipe LumenzIA: não assina plano nenhum.
-    const { data: isAdmin } = await supabase.rpc("is_admin");
+    const { data: isAdmin } = await supabase.rpc("is_lumenzia_team");
     if (isAdmin) redirect("/admin");
     return (
       <Notice

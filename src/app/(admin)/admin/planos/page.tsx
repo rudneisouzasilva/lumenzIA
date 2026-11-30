@@ -24,7 +24,7 @@ export default function PlansPage() {
 }
 
 async function Plans() {
-  const { supabase } = await getAdminContext();
+  const { supabase } = await getAdminContext("planos");
   const { data, error } = await supabase
     .from("plans")
     .select("id, name, price_cents, message_quota, active")

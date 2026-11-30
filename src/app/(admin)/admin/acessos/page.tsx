@@ -29,7 +29,7 @@ export default function AccessPage() {
 }
 
 async function Grants() {
-  const { supabase } = await getAdminContext();
+  const { supabase } = await getAdminContext("cortesias");
   const [clinicsRes, plansRes, grantsRes] = await Promise.all([
     supabase.rpc("admin_clinics"),
     supabase

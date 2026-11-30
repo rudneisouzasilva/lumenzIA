@@ -68,7 +68,10 @@ const STATUS = {
 async function Clinic({
   params,
 }: Pick<PageProps<"/admin/clinicas/[id]">, "params">) {
-  const [{ supabase }, { id }] = await Promise.all([getAdminContext(), params]);
+  const [{ supabase }, { id }] = await Promise.all([
+    getAdminContext("clientes"),
+    params,
+  ]);
   if (!z.uuid().safeParse(id).success) notFound();
 
   const [

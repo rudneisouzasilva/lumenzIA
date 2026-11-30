@@ -65,7 +65,7 @@ async function authSettings() {
 }
 
 async function Checks() {
-  await getAdminContext();
+  await getAdminContext("lancamento");
   const appUrl =
     process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "") ?? "";
   const [{ data, error }, auth] = await Promise.all([

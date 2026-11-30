@@ -24,6 +24,6 @@ export default function PresentationPage() {
 }
 
 async function Guarded() {
-  await getAdminContext();
+  await getAdminContext("apresentacao");
   return <PresentationLauncher />;
 }

@@ -40,7 +40,7 @@ const daysAgo = (days: number) =>
 const num = (n: number) => new Intl.NumberFormat("pt-BR").format(n);
 
 async function Clients() {
-  const { supabase } = await getAdminContext();
+  const { supabase } = await getAdminContext("clientes");
   const recent = daysAgo(3);
   const [clinics, instagram, google, clinicaExperts, integrations, drops] =
     await Promise.all([
