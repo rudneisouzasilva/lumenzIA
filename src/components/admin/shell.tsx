@@ -9,6 +9,7 @@ import {
   Building2,
   Gift,
   LogOut,
+  Presentation,
   Tags,
   Rocket,
   ScrollText,
@@ -26,7 +27,14 @@ import { cn } from "@/lib/utils";
 const NAV_GROUPS = [
   {
     title: "Clientes",
-    items: [{ href: "/admin", label: "Clientes", icon: Building2 }],
+    items: [
+      { href: "/admin", label: "Clientes", icon: Building2 },
+      {
+        href: "/admin/apresentacao",
+        label: "Apresentação",
+        icon: Presentation,
+      },
+    ],
   },
   {
     title: "Financeiro",

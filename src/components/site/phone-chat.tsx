@@ -55,7 +55,10 @@ const TYPING_MS = 1100;
 const READ_MS = 1500;
 const RESTART_MS = 4500;
 
-export function PhoneChat() {
+/** `clinicName` troca o nome no topo do WhatsApp (a apresentação do admin usa o nome da clínica visitada). */
+export function PhoneChat({
+  clinicName = "Clínica Aurora",
+}: { clinicName?: string } = {}) {
   const reduceMotion = useReducedMotion();
   const [count, setCount] = useState(0);
   const [typing, setTyping] = useState(false);
@@ -137,10 +140,10 @@ export function PhoneChat() {
         >
           <div className="flex items-center gap-3 bg-[#075e54] px-4 pt-9 pb-3 text-white dark:bg-[#202c33]">
             <div className="grid size-9 place-items-center rounded-full bg-white/20 text-sm font-semibold">
-              A
+              {clinicName.trim().charAt(0).toUpperCase() || "A"}
             </div>
             <div className="leading-tight">
-              <p className="text-sm font-semibold">Clínica Aurora</p>
+              <p className="truncate text-sm font-semibold">{clinicName}</p>
               <p className="text-xs text-white/75">
                 {typing ? "digitando..." : "online"}
               </p>
