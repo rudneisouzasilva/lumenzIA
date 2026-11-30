@@ -18,7 +18,7 @@ export default function TestPage() {
       <PageHeader
         icon={FlaskConical}
         title="Testar assistente"
-        description="Converse como se fosse um paciente e veja como a assistente responderia no WhatsApp e no Instagram, com tudo o que está salvo no painel."
+        description="Converse como se fosse um paciente e veja como a assistente responderia no WhatsApp e no Instagram, com tudo o que está salvo no painel. Até 200 mensagens de teste por mês, sem gastar a cota do plano."
       />
       <Suspense fallback={<PanelSkeleton />}>
         <Chat />

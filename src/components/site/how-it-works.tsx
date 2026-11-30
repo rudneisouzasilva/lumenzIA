@@ -31,23 +31,29 @@ export function HowItWorks() {
           eyebrow="Como funciona"
           title="Da assinatura ao primeiro atendimento"
         />
-        <ol className="relative grid gap-10 md:grid-cols-4 md:gap-6">
+        <div className="relative">
           <div
             aria-hidden
             className="absolute top-6 right-[12.5%] left-[12.5%] hidden h-px bg-gradient-to-r from-primary/0 via-primary/50 to-primary/0 md:block"
           />
-          {steps.map((step, i) => (
-            <Reveal key={step.title} delay={i * 0.12}>
-              <li className="relative flex flex-col items-center text-center">
-                <span className="relative z-10 grid size-12 place-items-center rounded-full border-2 border-primary/30 bg-background font-display text-lg font-semibold text-primary shadow-sm">
-                  {i + 1}
-                </span>
-                <h3 className="mt-5 text-lg font-semibold">{step.title}</h3>
-                <p className="mt-2 text-muted-foreground">{step.text}</p>
+          {/* Cada <li> fica direto dentro do <ol> (leitores de tela leem como lista de passos). */}
+          <ol className="relative grid gap-10 md:grid-cols-4 md:gap-6">
+            {steps.map((step, i) => (
+              <li key={step.title}>
+                <Reveal
+                  delay={i * 0.12}
+                  className="relative flex flex-col items-center text-center"
+                >
+                  <span className="relative z-10 grid size-12 place-items-center rounded-full border-2 border-primary/30 bg-background font-display text-lg font-semibold text-primary shadow-sm">
+                    {i + 1}
+                  </span>
+                  <h3 className="mt-5 text-lg font-semibold">{step.title}</h3>
+                  <p className="mt-2 text-muted-foreground">{step.text}</p>
+                </Reveal>
               </li>
-            </Reveal>
-          ))}
-        </ol>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   );

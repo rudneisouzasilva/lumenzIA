@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { AiError, generateReply, loadAssistantContext } from "@/lib/ai/engine";
 import { getActionContext } from "@/lib/painel/context";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { publicImageUrl } from "@/lib/storage";
 
 const testSchema = z.object({
@@ -19,6 +20,9 @@ const testSchema = z.object({
   sentImageIds: z.array(z.uuid()).max(50),
 });
 
+/** Mensagens do Testar por clínica, por mês (horário de Brasília). Não conta na cota do plano. */
+const TEST_MONTHLY_LIMIT = 200;
+
 export type TestReply =
   | {
       ok: true;
@@ -26,6 +30,8 @@ export type TestReply =
       images: { id: string; url: string; description: string }[];
       toolCalls: { name: string; args: Record<string, unknown> }[];
       needsHuman: boolean;
+      /** Mensagens de teste que ainda cabem neste mês. */
+      testsLeft: number;
     }
   | { ok: false; error: string };
 
@@ -43,6 +49,26 @@ export async function testAssistant(input: unknown): Promise<TestReply> {
   if ("error" in ctx) return { ok: false, error: ctx.error };
 
   const { message, history, sentImageIds } = parsed.data;
+
+  // Conta a mensagem antes de chamar a IA; null = o limite do mês já tinha acabado.
+  const { data: used, error: usageError } = await createAdminClient().rpc(
+    "consume_test_message",
+    { p_clinic_id: ctx.clinic.id, p_limit: TEST_MONTHLY_LIMIT },
+  );
+  if (usageError) {
+    console.error("[testar] limite:", usageError.message);
+    return {
+      ok: false,
+      error: "Não foi possível testar agora. Tente de novo.",
+    };
+  }
+  if (used === null) {
+    return {
+      ok: false,
+      error: `O limite de ${TEST_MONTHLY_LIMIT} mensagens de teste deste mês acabou. Ele volta no dia 1º. As conversas de verdade com os pacientes continuam normalmente.`,
+    };
+  }
+
   try {
     const { integration, ...context } = await loadAssistantContext(
       ctx.supabase,
@@ -66,6 +92,7 @@ export async function testAssistant(input: unknown): Promise<TestReply> {
       })),
       toolCalls: out.toolCalls.map(({ name, args }) => ({ name, args })),
       needsHuman: out.needsHuman,
+      testsLeft: TEST_MONTHLY_LIMIT - used,
     };
   } catch (e) {
     if (e instanceof AiError) return { ok: false, error: e.message };

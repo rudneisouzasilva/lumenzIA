@@ -1895,6 +1895,32 @@ export type Database = {
           },
         ];
       };
+      test_usage: {
+        Row: {
+          clinic_id: string;
+          messages: number;
+          month: string;
+        };
+        Insert: {
+          clinic_id: string;
+          messages?: number;
+          month: string;
+        };
+        Update: {
+          clinic_id?: string;
+          messages?: number;
+          month?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "test_usage_clinic_id_fkey";
+            columns: ["clinic_id"];
+            isOneToOne: false;
+            referencedRelation: "clinics";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       system_alerts: {
         Row: {
           key: string;
@@ -1997,6 +2023,10 @@ export type Database = {
         }[];
       };
       clinic_secret_status: { Args: { p_clinic_id: string }; Returns: Json };
+      consume_test_message: {
+        Args: { p_clinic_id: string; p_limit: number };
+        Returns: number | null;
+      };
       claim_system_alert: {
         Args: { p_key: string; p_window_minutes: number };
         Returns: {
