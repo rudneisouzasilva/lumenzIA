@@ -104,7 +104,26 @@ async function Checks() {
         env("MP_WEBHOOK_SECRET")
           ? "ok"
           : "todo",
-      hint: "PAYMENT_MODE=mercadopago, MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET.",
+      hint:
+        process.env.PAYMENT_MODE === "mercadopago"
+          ? "PAYMENT_MODE=mercadopago, MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET."
+          : "Pausada por decisão (27/11/2026): os cartões de teste foram recusados pelo banco e a primeira clínica entra como cortesia. Para ligar: PAYMENT_MODE=mercadopago, MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET.",
+    },
+    {
+      label: "Avisos no celular da equipe (push)",
+      state:
+        env("VAPID_PUBLIC_KEY") && env("VAPID_PRIVATE_KEY") ? "ok" : "todo",
+      hint:
+        env("VAPID_PUBLIC_KEY") && env("VAPID_PRIVATE_KEY")
+          ? "Chaves VAPID na Vercel. Cada pessoa ativa em Minha conta, no aparelho dela."
+          : "Faltam VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY na Vercel (depois, um novo deploy). Sem elas, o botão “Ativar avisos neste aparelho” não aparece.",
+    },
+    {
+      label: "Avisos de erro para a equipe LumenzIA",
+      state: env("RESEND_API_KEY") ? "ok" : "todo",
+      hint: env("ALERT_EMAIL")
+        ? "Vão para ALERT_EMAIL e aparecem em Avisos de erro."
+        : "Vão para o e-mail de quem é admin e aparecem em Avisos de erro. Para outro endereço, use ALERT_EMAIL.",
     },
     {
       label: "E-mails de avisos e lembretes (Resend)",
@@ -118,7 +137,7 @@ async function Checks() {
     },
   ];
 
-  const whatsapp: Check[] = [
+  const channels: Check[] = [
     {
       label: "Webhook do WhatsApp",
       state:
@@ -132,6 +151,22 @@ async function Checks() {
           ? "ok"
           : "todo",
       hint: "META_APP_ID e META_EMBEDDED_SIGNUP_CONFIG_ID (configuração do Cadastro Incorporado).",
+    },
+    {
+      label: "Instagram (Direct e comentários)",
+      state:
+        env("INSTAGRAM_APP_ID") &&
+        env("INSTAGRAM_APP_SECRET") &&
+        env("INSTAGRAM_VERIFY_TOKEN")
+          ? "ok"
+          : "todo",
+      hint: "INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET e INSTAGRAM_VERIFY_TOKEN (app do Instagram dentro do app da Meta).",
+    },
+    {
+      label: "Google Agenda",
+      state:
+        env("GOOGLE_CLIENT_ID") && env("GOOGLE_CLIENT_SECRET") ? "ok" : "todo",
+      hint: "GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET (cliente OAuth no Google Cloud).",
     },
   ];
 
@@ -196,29 +231,49 @@ async function Checks() {
     {
       label: "Webhook do Mercado Pago no domínio próprio",
       state: "warn",
-      hint: "Apontando para lumenzia.com.br/api/webhooks/mercadopago (22/10/2026). Ainda falta uma cobrança real aprovada para confirmar que a assinatura ativa sozinha.",
+      hint: "Apontando para lumenzia.com.br/api/webhooks/mercadopago (22/10/2026). Falta uma cobrança real aprovada para confirmar que a assinatura ativa sozinha (cobrança real pausada por enquanto).",
     },
     {
-      label: "App da Meta publicado, empresa verificada e permissões aprovadas",
-      state: "todo",
-      hint: "App criado em 23/10/2026 e em modo de desenvolvimento (webhook do WhatsApp em configuração). Verificação da empresa, App Review e publicação esperam o CNPJ.",
+      label: "Empresa verificada e app da Meta publicado",
+      state: "ok",
+      hint: "MEI verificado pela Meta (09/11/2026). App Review do WhatsApp aprovado e app em Live (27/11/2026). O botão “Conectar WhatsApp” funciona no domínio próprio.",
     },
     {
-      label: "Domínio próprio no Cadastro Incorporado",
-      state: "todo",
-      hint: "Junto da configuração do Cadastro Incorporado: “Allowed domains for the JavaScript SDK” com lumenzia.com.br.",
+      label: "App Review do Instagram",
+      state: "warn",
+      hint: "Enviado em 28/11/2026 e em análise. Até aprovar, só contas cadastradas como Testador do Instagram conectam. Não apagar a clínica “Clínica Demonstração (Meta)” nem a conta do revisor.",
+    },
+    {
+      label: "Verificação do Google (Agenda)",
+      state: "warn",
+      hint: "Enviada em 28/11/2026 (de 4 a 6 semanas). Falta subir o vídeo corrigido no YouTube como Não listado e trocar o link na verificação. Até aprovar, o Google mostra o aviso de app não verificado. Não apagar o TXT do domínio na Vercel.",
+    },
+    {
+      label: "IA paga, com limite de gastos",
+      state: "ok",
+      hint: "Groq Dev Tier assinado, com limite de gastos definido (27/11/2026).",
     },
     {
       label: "Política de privacidade completa",
       state: companyInfoComplete ? "ok" : "warn",
       hint: companyInfoComplete
-        ? "Razão social, CNPJ e endereço preenchidos. Falta só a revisão jurídica, se ainda não foi feita."
-        : "E-mail de privacidade e página de exclusão de dados prontos. Faltam razão social, CNPJ e endereço (site.company em src/lib/site.ts), que dependem do CNPJ.",
+        ? "Razão social, CNPJ e endereço do MEI preenchidos. Falta só a revisão jurídica, se ainda não foi feita."
+        : "Faltam razão social, CNPJ e endereço (site.company em src/lib/site.ts).",
     },
     {
-      label: "Supabase no plano pago e backups",
+      label: "Termos de Uso",
+      state: "ok",
+      hint: "Publicados em /termos (29/11/2026). Falta só a revisão jurídica, se ainda não foi feita.",
+    },
+    {
+      label: "Testes automáticos",
+      state: "ok",
+      hint: "Rodam no GitHub a cada mudança: separação entre clínicas, cobrança, funções protegidas, avisos, agenda, IA e as telas principais.",
+    },
+    {
+      label: "Supabase e Vercel nos planos pagos",
       state: "todo",
-      hint: "Decidido ficar no gratuito até a primeira clínica pagante. O gratuito pausa após 7 dias sem uso e não tem backup diário.",
+      hint: "Combinado assinar o Supabase Pro (backup diário, sem pausa por falta de uso) e o Vercel Pro (uso comercial) quando entrar a primeira clínica real.",
     },
   ];
 
@@ -227,8 +282,8 @@ async function Checks() {
       <PanelCard title="Site, e-mail e cobrança">
         <CheckList checks={site} />
       </PanelCard>
-      <PanelCard title="WhatsApp (app da LumenzIA na Meta)">
-        <CheckList checks={whatsapp} />
+      <PanelCard title="WhatsApp, Instagram e Google Agenda">
+        <CheckList checks={channels} />
       </PanelCard>
       <PanelCard title="Jobs automáticos (pg_cron)" className="lg:col-span-2">
         <CheckList checks={jobs} />
