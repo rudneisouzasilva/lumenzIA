@@ -28,7 +28,7 @@ describe("abas do admin", () => {
 
   it("a lista de abas é a mesma no site e no banco", () => {
     const sql = readFileSync(
-      "supabase/migrations/20261130000047_comercial_vendas.sql",
+      "supabase/migrations/20261130000048_comercial_vendas.sql",
       "utf8",
     );
     const lists = [...sql.matchAll(/array\[('clientes'[^\]]*)\]/g)].map((m) =>

@@ -1,4 +1,4 @@
--- Parte comercial (migração 0047): a aba Vendas só mostra dados comerciais, só quem tem a aba
+-- Parte comercial (migração 0048): a aba Vendas só mostra dados comerciais, só quem tem a aba
 -- mexe no acompanhamento, e só o dono principal marca a clínica interna da LumenzIA (que ganha
 -- acesso sem cobrança e sai da lista de vendas). Roda com `supabase test db` (pgTAP), dentro de
 -- uma transação desfeita no fim: nada fica gravado.
@@ -32,8 +32,9 @@ insert into public.subscriptions (clinic_id, plan_id, status, current_period_end
 select b, (select id from public.plans where code = 'plano-500'), 'authorized', now() + interval '10 days'
 from tests.ids;
 
+-- Sessão com o código do app autenticador (aal2), que o admin exige a partir do PR #82.
 create function tests.login(uid uuid) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 $$;
 grant execute on all functions in schema tests to authenticated, anon;
 

@@ -1,5 +1,5 @@
 -- =====================================================================
--- 0047: parte comercial da LumenzIA
+-- 0048: parte comercial da LumenzIA
 --
 -- 1) Clínica interna: a própria LumenzIA vira uma "clínica" do sistema (LumenzIA Comercial), com o
 --    WhatsApp e o Instagram da LumenzIA, a IA atendendo os leads e o Funil como CRM. O dono

@@ -3,7 +3,7 @@
  * ela. Funções puras (testadas em tests/unit/vendas.test.ts), sem consulta ao banco.
  */
 
-/** Plano do acesso da clínica interna da LumenzIA (migração 0047). Nunca é vendido. */
+/** Plano do acesso da clínica interna da LumenzIA (migração 0048). Nunca é vendido. */
 export const INTERNAL_PLAN_CODE = "interno";
 
 export type SalesStage =
