@@ -6,6 +6,7 @@ import { ArrowLeft, Building2 } from "lucide-react";
 import { z } from "zod";
 
 import { AdminNote } from "@/components/admin/admin-note";
+import { InternalClinicToggle } from "@/components/admin/internal-clinic";
 import { AuditList } from "@/components/admin/audit-list";
 import {
   AdminAssistantToggle,
@@ -69,7 +70,7 @@ const STATUS = {
 async function Clinic({
   params,
 }: Pick<PageProps<"/admin/clinicas/[id]">, "params">) {
-  const [{ supabase }, { id }] = await Promise.all([
+  const [{ supabase, areas }, { id }] = await Promise.all([
     getAdminContext("clientes"),
     params,
   ]);
@@ -363,6 +364,27 @@ async function Clinic({
           ))}
         </ul>
       </PanelCard>
+
+      {(areas.includes("equipe") || clinic.is_internal) && (
+        <PanelCard
+          title="Clínica interna da LumenzIA"
+          className="lg:col-span-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p className="max-w-prose text-sm text-muted-foreground">
+              {clinic.is_internal
+                ? "Esta é a clínica do atendimento comercial da LumenzIA: não paga, não tem limite prático de mensagens e fica fora dos números de Clientes, Faturamento e Cortesias. A lista de leads fica no Funil do painel dela."
+                : "Para a clínica do atendimento comercial da própria LumenzIA (WhatsApp e Instagram da LumenzIA, com a IA atendendo os leads). Ela passa a ter acesso sem cobrança e sai dos números de Clientes, Faturamento e Cortesias."}
+            </p>
+            {areas.includes("equipe") && (
+              <InternalClinicToggle
+                clinicId={clinic.id}
+                internal={clinic.is_internal}
+              />
+            )}
+          </div>
+        </PanelCard>
+      )}
 
       <PanelCard title="Excluir clínica" className="lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-4">

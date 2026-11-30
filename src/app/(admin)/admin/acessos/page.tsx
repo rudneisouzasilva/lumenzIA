@@ -40,7 +40,7 @@ async function Grants() {
     supabase
       .from("subscriptions")
       .select(
-        "id, clinic_id, current_period_start, current_period_end, messages_used_this_period, grant_note, clinics(name), plans(name, message_quota), profiles(full_name)",
+        "id, clinic_id, current_period_start, current_period_end, messages_used_this_period, grant_note, clinics(name, is_internal), plans(name, message_quota), profiles(full_name)",
       )
       .eq("is_grant", true)
       .order("created_at", { ascending: false })
@@ -50,37 +50,42 @@ async function Grants() {
     if (r.error) throw new Error(r.error.message);
   }
 
-  const clinics = (clinicsRes.data ?? []).map((c) => {
-    const access = accessStatus(c);
-    const current = access === "ativa" || access === "tolerancia";
-    return {
-      id: c.id,
-      name: c.name,
-      ownerEmail: c.owner_email,
-      status:
-        current && c.is_grant
-          ? "acesso liberado"
-          : ACCESS_LABELS[access].toLowerCase(),
-      paid: current && !c.is_grant,
-    };
-  });
+  // A clínica interna da LumenzIA tem acesso próprio (marcado na ficha dela), fora das cortesias.
+  const clinics = (clinicsRes.data ?? [])
+    .filter((c) => !c.is_internal)
+    .map((c) => {
+      const access = accessStatus(c);
+      const current = access === "ativa" || access === "tolerancia";
+      return {
+        id: c.id,
+        name: c.name,
+        ownerEmail: c.owner_email,
+        status:
+          current && c.is_grant
+            ? "acesso liberado"
+            : ACCESS_LABELS[access].toLowerCase(),
+        paid: current && !c.is_grant,
+      };
+    });
   const plans = (plansRes.data ?? []).map((p) => ({
     id: p.id,
     name: p.name,
     quota: p.message_quota,
   }));
-  const rows: GrantRow[] = (grantsRes.data ?? []).map((g) => ({
-    id: g.id,
-    clinicId: g.clinic_id,
-    clinicName: g.clinics?.name ?? "—",
-    planName: g.plans?.name ?? "—",
-    quota: g.plans?.message_quota ?? 0,
-    used: g.messages_used_this_period,
-    start: g.current_period_start,
-    end: g.current_period_end,
-    note: g.grant_note,
-    grantedBy: g.profiles?.full_name || null,
-  }));
+  const rows: GrantRow[] = (grantsRes.data ?? [])
+    .filter((g) => !g.clinics?.is_internal)
+    .map((g) => ({
+      id: g.id,
+      clinicId: g.clinic_id,
+      clinicName: g.clinics?.name ?? "—",
+      planName: g.plans?.name ?? "—",
+      quota: g.plans?.message_quota ?? 0,
+      used: g.messages_used_this_period,
+      start: g.current_period_start,
+      end: g.current_period_end,
+      note: g.grant_note,
+      grantedBy: g.profiles?.full_name || null,
+    }));
 
   return (
     <div className="grid gap-6">

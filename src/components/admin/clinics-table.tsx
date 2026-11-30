@@ -199,6 +199,11 @@ export function ClinicsTable({ rows }: { rows: Row[] }) {
                       >
                         {r.name}
                       </Link>
+                      {r.is_internal && (
+                        <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                          Interna
+                        </span>
+                      )}
                       <p className="text-xs text-muted-foreground">
                         {r.owner_name || "—"}
                         {r.owner_email && ` · ${r.owner_email}`}
@@ -211,9 +216,11 @@ export function ClinicsTable({ rows }: { rows: Row[] }) {
                           ACCESS_STYLES[r.access],
                         )}
                       >
-                        {r.is_grant && r.access === "ativa"
-                          ? "Liberado"
-                          : ACCESS_LABELS[r.access]}
+                        {r.is_internal && r.access === "ativa"
+                          ? "Interna"
+                          : r.is_grant && r.access === "ativa"
+                            ? "Liberado"
+                            : ACCESS_LABELS[r.access]}
                       </span>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {r.plan_name ?? "—"}

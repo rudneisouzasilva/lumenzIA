@@ -17,6 +17,7 @@ select set_eq(
     'admin_my_areas',
     -- telas do painel e do admin (cada uma confere quem pede)
     'admin_clinic_members', 'admin_clinics', 'admin_team', 'admin_team_set', 'admin_team_remove',
+    'admin_sales', 'admin_sales_save', 'admin_set_internal',
     'attendance_inbox', 'clinic_member_emails',
     'conversation_stats', 'funnel_stats', 'potential_contacts'
   ],

@@ -4,6 +4,7 @@ import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 
 import { getAdminActionContext } from "@/lib/admin/context";
+import { INTERNAL_PLAN_CODE } from "@/lib/admin/sales";
 import {
   agendaSchema,
   grantSchema,
@@ -744,11 +745,12 @@ export async function updatePlan(input: unknown): Promise<FormResult> {
   const admin = createAdminClient();
   const { data: before, error: readError } = await admin
     .from("plans")
-    .select("name, price_cents, message_quota")
+    .select("code, name, price_cents, message_quota")
     .eq("id", v.planId)
     .maybeSingle();
   if (readError) return saveError("ler plano", readError.message);
-  if (!before) return fail("Plano não encontrado.");
+  if (!before || before.code === INTERNAL_PLAN_CODE)
+    return fail("Plano não encontrado.");
   if (
     before.price_cents === v.priceCents &&
     before.message_quota === v.messageQuota
@@ -807,6 +809,35 @@ export async function saveAdminNote(
   if (error) {
     console.error("[admin] nota interna:", error.message);
     return fail("Não foi possível salvar a nota.");
+  }
+  refresh();
+  return { ok: true };
+}
+
+/**
+ * Marca (ou desmarca) a clínica interna da LumenzIA: a clínica do atendimento comercial, com o
+ * WhatsApp e o Instagram da própria LumenzIA. Só o dono principal; o banco confere e libera o
+ * acesso interno (sem cobrança) ou encerra esse acesso.
+ */
+export async function setInternalClinic(
+  clinicId: unknown,
+  internal: unknown,
+): Promise<FormResult> {
+  const ctx = await getAdminActionContext("equipe");
+  if ("error" in ctx) return fail(ctx.error);
+  const id = clinicIdSchema.safeParse(clinicId);
+  if (!id.success || typeof internal !== "boolean")
+    return fail("Clínica inválida.");
+  const { error } = await ctx.supabase.rpc("admin_set_internal", {
+    p_clinic_id: id.data,
+    p_internal: internal,
+  });
+  if (error) {
+    if (error.message.includes("assinatura paga"))
+      return fail(
+        "Esta clínica tem uma assinatura paga em dia. Cancele antes de marcar como interna.",
+      );
+    return saveError("marcar clínica interna", error.message);
   }
   refresh();
   return { ok: true };

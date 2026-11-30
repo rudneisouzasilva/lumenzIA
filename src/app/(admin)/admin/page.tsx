@@ -124,32 +124,34 @@ async function Clients() {
       ? (whatsappLost.get(row.id) ?? null)
       : null,
   }));
-  const active = rows.filter(
+  // A clínica interna (LumenzIA Comercial) aparece na tabela, mas fica fora das contas e dos riscos.
+  const clients = rows.filter((r) => !r.is_internal);
+  const active = clients.filter(
     (r) => r.access !== "vencida" && r.access !== "sem",
   );
 
   const stats = [
-    { icon: Building2, label: "Clínicas", value: rows.length },
+    { icon: Building2, label: "Clínicas", value: clients.length },
     { icon: CreditCard, label: "Assinaturas em dia", value: active.length },
     {
       icon: Smartphone,
       label: "WhatsApp conectado",
-      value: rows.filter((r) => r.whatsapp_phone_number_id).length,
+      value: clients.filter((r) => r.whatsapp_phone_number_id).length,
     },
     {
       icon: AtSign,
       label: "Instagram conectado",
-      value: rows.filter((r) => r.instagram).length,
+      value: clients.filter((r) => r.instagram).length,
     },
     {
       icon: CalendarDays,
       label: "Agenda em uso",
-      value: rows.filter((r) => r.agenda && r.agendaEnabled).length,
+      value: clients.filter((r) => r.agenda && r.agendaEnabled).length,
     },
     {
       icon: Power,
       label: "Assistentes ligadas",
-      value: rows.filter((r) => r.is_active).length,
+      value: clients.filter((r) => r.is_active).length,
     },
     {
       icon: MessageSquareText,
@@ -174,7 +176,7 @@ async function Clients() {
           </div>
         ))}
       </div>
-      <AtRiskList rows={rows} />
+      <AtRiskList rows={clients} />
       <ClinicsTable rows={rows} />
     </div>
   );
