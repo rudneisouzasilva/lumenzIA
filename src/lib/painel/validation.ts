@@ -1,3 +1,4 @@
+import { normalizeTypedPhone } from "@/lib/format";
 import { z } from "zod";
 
 /**
@@ -100,12 +101,10 @@ export const profileSchema = z.object({
   phone: z
     .string()
     .trim()
-    .refine((v) => {
-      const digits = v.replace(/\D/g, "");
-      return (
-        digits.length === 0 || (digits.length >= 10 && digits.length <= 13)
-      );
-    }, "Informe um WhatsApp com DDD."),
+    .refine(
+      (v) => v.trim() === "" || normalizeTypedPhone(v) !== null,
+      "Informe o WhatsApp com DDD. Se for de fora do Brasil, comece com + e o código do país.",
+    ),
 });
 
 export const clinicNameSchema = z.object({

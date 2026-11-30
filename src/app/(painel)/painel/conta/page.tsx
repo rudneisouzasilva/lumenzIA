@@ -55,7 +55,7 @@ async function Account() {
           email={user.email ?? ""}
           initial={{
             fullName: profile?.full_name ?? "",
-            phone: profile?.phone ?? "",
+            phone: profile?.phone ? `+${profile.phone}` : "",
           }}
         />
       </PanelCard>

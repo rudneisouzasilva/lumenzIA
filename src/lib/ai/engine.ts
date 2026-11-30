@@ -286,7 +286,7 @@ async function withoutKnownPhone(
     !normalizePhone(String(args.telefone ?? ""))
   ) {
     return {
-      erro: "Falta o WhatsApp da pessoa. Peça o número com DDD e chame a ferramenta de novo com ele no campo telefone.",
+      erro: "Falta o WhatsApp da pessoa. Peça o número com DDD (se for de fora do Brasil, com + e o código do país) e chame a ferramenta de novo com ele no campo telefone.",
     };
   }
   const blocked =

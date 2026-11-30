@@ -1,5 +1,6 @@
 "use server";
 
+import { normalizeTypedPhone } from "@/lib/format";
 import { redirect } from "next/navigation";
 
 import { getAppUrl, safeNextPath } from "@/lib/app-url";
@@ -100,7 +101,7 @@ export async function signUp(
       data: {
         full_name: fullName,
         clinic_name: clinicName,
-        phone: phone.replace(/\D/g, ""),
+        phone: normalizeTypedPhone(phone),
       },
     },
   });

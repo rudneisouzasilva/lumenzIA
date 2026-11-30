@@ -1,3 +1,4 @@
+import { normalizeTypedPhone } from "@/lib/format";
 import { z } from "zod";
 
 /** Regras dos formulários de conta, usadas no navegador (erros na hora) e no servidor. */
@@ -31,10 +32,10 @@ export const signUpSchema = z.object({
   phone: z
     .string()
     .trim()
-    .refine((v) => {
-      const digits = v.replace(/\D/g, "");
-      return digits.length >= 10 && digits.length <= 13;
-    }, "Informe um WhatsApp com DDD."),
+    .refine(
+      (v) => normalizeTypedPhone(v) !== null,
+      "Informe o WhatsApp com DDD. Se for de fora do Brasil, comece com + e o código do país.",
+    ),
   email,
   password,
 });
