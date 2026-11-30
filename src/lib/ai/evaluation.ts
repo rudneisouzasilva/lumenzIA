@@ -21,7 +21,11 @@ export type EvaluationRule = {
   evaluation_validity_days: number | null;
 };
 
-type Service = { name: string; kind: string };
+type Service = {
+  name: string;
+  kind: string;
+  required_evaluation?: string | null;
+};
 
 const DAY_MS = 24 * 3600_000;
 
@@ -97,17 +101,25 @@ export async function checkEvaluation(
         .throwOnError()
     : { data: [] };
 
+  // Se a clínica escolheu qual avaliação vale para este procedimento, só ela conta.
+  const required = services.find((s) =>
+    sameName(s.name, String(params.procedimento ?? "")),
+  )?.required_evaluation;
   const evaluations = rows.filter((r) =>
-    isEvaluation(r.procedure_name, services),
+    required
+      ? sameName(r.procedure_name, required)
+      : isEvaluation(r.procedure_name, services),
   );
   const done = evaluations.find((r) => new Date(r.starts_at) <= now);
   const upcoming = evaluations
     .filter((r) => new Date(r.starts_at) > now)
     .at(-1); // a mais próxima (a lista vem da mais recente para a mais antiga)
-  const evaluationNames = services
-    .filter((s) => s.kind === "avaliacao")
-    .map((s) => `"${s.name}"`)
-    .join(" ou ");
+  const evaluationNames = required
+    ? `"${required}"`
+    : services
+        .filter((s) => s.kind === "avaliacao")
+        .map((s) => `"${s.name}"`)
+        .join(" ou ");
   const offer = evaluationNames
     ? ` Ofereça agendar a avaliação (${evaluationNames}) primeiro.`
     : " Ofereça agendar uma avaliação primeiro.";

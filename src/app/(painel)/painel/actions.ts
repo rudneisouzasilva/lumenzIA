@@ -239,6 +239,26 @@ export async function saveListItem(
   const table = listTable(ctx.supabase, kind);
   const values = parsed.data as unknown as { question: string; answer: string };
 
+  // Procedimento: a avaliação exigida precisa ser uma avaliação desta clínica (e não ele mesmo).
+  if (kind === "services") {
+    const service = parsed.data as unknown as {
+      kind: string;
+      required_evaluation_id: string | null;
+    };
+    if (service.kind !== "procedimento") service.required_evaluation_id = null;
+    if (service.required_evaluation_id) {
+      const { data: evaluation } = await ctx.supabase
+        .from("services")
+        .select("id")
+        .eq("id", service.required_evaluation_id)
+        .eq("clinic_id", ctx.clinic.id)
+        .eq("kind", "avaliacao")
+        .maybeSingle();
+      if (!evaluation || evaluation.id === id)
+        return { ok: false, error: "Escolha uma avaliação da lista." };
+    }
+  }
+
   if (id) {
     const { data, error } = await table
       .update(values)
@@ -328,7 +348,12 @@ export async function reorderList(
 export type ImageResult =
   | {
       ok: true;
-      image: { id: string; storage_path: string; description: string };
+      image: {
+        id: string;
+        storage_path: string;
+        description: string;
+        album: string;
+      };
     }
   | Failure;
 
@@ -336,6 +361,7 @@ export async function createImage(input: {
   storagePath: string;
   originalName: string;
   description: string;
+  album?: string;
 }): Promise<ImageResult> {
   const parsed = imageDescriptionSchema.safeParse(input);
   if (!parsed.success)
@@ -367,8 +393,9 @@ export async function createImage(input: {
       storage_path: input.storagePath,
       original_name: String(input.originalName ?? "").slice(0, 200),
       description: parsed.data.description,
+      album: parsed.data.album,
     })
-    .select("id, storage_path, description")
+    .select("id, storage_path, description, album")
     .single();
   if (error) {
     await ctx.supabase.storage
@@ -392,7 +419,10 @@ export async function updateImageDescription(
 
   const { error } = await ctx.supabase
     .from("images")
-    .update({ description: parsed.data.description })
+    .update({
+      description: parsed.data.description,
+      album: parsed.data.album,
+    })
     .eq("id", id)
     .eq("clinic_id", ctx.clinic.id);
   if (error) return saveError("descrição da foto", error.message);

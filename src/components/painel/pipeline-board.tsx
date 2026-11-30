@@ -392,7 +392,7 @@ export function PipelineBoard({
           )}
           <Button variant="outline" onClick={() => setEditing(true)}>
             <Settings2 />
-            Etapas e motivos de perda
+            Configurar funil
           </Button>
         </div>
       </div>
@@ -431,7 +431,10 @@ export function PipelineBoard({
                 aria-label={stage?.name ?? "Sem etapa"}
                 data-stage-id={stage?.id}
                 className={cn(
-                  "flex w-72 shrink-0 flex-col rounded-2xl border bg-muted/40 transition-colors",
+                  // As colunas dividem a largura da tela; etapas vazias ficam mais
+                  // estreitas. Só rola para o lado se houver etapas demais.
+                  "flex basis-0 flex-col rounded-2xl border bg-muted/40 transition-colors",
+                  shown.length ? "min-w-48 flex-1" : "min-w-32 flex-[0.6]",
                   target &&
                     "border-primary bg-primary/5 ring-2 ring-primary/20",
                   drag && !stage && "opacity-60",

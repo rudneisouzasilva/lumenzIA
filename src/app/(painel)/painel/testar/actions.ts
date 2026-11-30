@@ -52,7 +52,7 @@ export async function testAssistant(input: unknown): Promise<TestReply> {
       context,
       history: [...history.slice(-20), { role: "user", text: message }],
       sentImageIds,
-      agenda: integration?.enabled ? { kind: "simulate" } : null,
+      agenda: integration?.enabled ? { kind: "simulate", integration } : null,
       followUp: { kind: "simulate" },
       closing: { kind: "simulate" },
     });

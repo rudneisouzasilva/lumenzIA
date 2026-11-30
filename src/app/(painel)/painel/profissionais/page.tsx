@@ -14,7 +14,7 @@ export default function ProfessionalsPage() {
       <PageHeader
         icon={Users}
         title="Profissionais"
-        description="Quem atende na clínica. O paciente pode escolher com quem quer ser atendido."
+        description="Quem atende na clínica. A assistente pergunta com quem o paciente prefere; se ele não tiver preferência, agenda pela ordem desta lista (o primeiro tem prioridade). Arraste para mudar a ordem."
       />
       <Suspense fallback={<PanelSkeleton />}>
         <Items />

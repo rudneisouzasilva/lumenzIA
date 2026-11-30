@@ -16,6 +16,7 @@ import {
   agendaTools,
   callAgenda,
   simulateAgenda,
+  withWeekdays,
   utcToBrasilia,
   type AgendaResult,
   type Integration,
@@ -29,6 +30,7 @@ import { callCloseTool, type ClosingMode } from "./closing";
 import { checkEvaluation } from "./evaluation";
 import { knownFieldNames, preparePatientData } from "./patient-data";
 import { buildSystemPrompt, parseReply, type AssistantContext } from "./prompt";
+import { fixWeekdays } from "./weekday-guard";
 import {
   AiError,
   chat,
@@ -71,7 +73,9 @@ export type AgendaMode =
       contactId: string | null;
       conversationId: number;
     }
-  | { kind: "simulate" }
+  /** Aba Testar: marcar, remarcar e cancelar são simulados; a consulta de horários livres lê a
+   *  agenda de verdade quando ela está ligada, para o teste mostrar os horários reais. */
+  | { kind: "simulate"; integration?: Integration | null }
   | null;
 
 /** Tudo o que a IA precisa saber da clínica, lido pelo cliente informado (RLS ou chave secreta). */
@@ -112,14 +116,14 @@ export async function loadAssistantContext(
       .throwOnError(),
     supabase
       .from("images")
-      .select("id, storage_path, description")
+      .select("id, storage_path, description, album")
       .eq("clinic_id", clinicId)
       .order("created_at")
       .order("id")
       .throwOnError(),
     supabase
       .from("services")
-      .select("name, duration_minutes, kind")
+      .select("id, name, duration_minutes, kind, required_evaluation_id")
       .eq("clinic_id", clinicId)
       .order("sort_order")
       .order("id")
@@ -144,7 +148,13 @@ export async function loadAssistantContext(
     faqs: faqs.data,
     questions: questions.data,
     images: images.data,
-    services: services.data,
+    // Cada procedimento leva o nome da avaliação que vale para ele (null = qualquer avaliação).
+    services: services.data.map(({ required_evaluation_id, ...s }) => ({
+      ...s,
+      required_evaluation:
+        services.data.find((e) => e.id === required_evaluation_id)?.name ??
+        null,
+    })),
     professionals: professionals.data,
     integration: integration.data,
   };
@@ -431,11 +441,22 @@ export async function generateReply({
             args,
             agenda.conversationId,
           ));
+      } else if (
+        name === "consultar_disponibilidade" &&
+        agenda.integration?.enabled
+      ) {
+        result = await callAgenda(
+          agenda.integration,
+          context.services,
+          name,
+          args,
+        );
       } else {
         result =
           patientDataBlock(fields, known, agenda, name, args) ??
           simulateAgenda(name, args);
       }
+      result = withWeekdays(result);
       toolCalls.push({ name, args, result });
       results.push({ id: call.id, name, response: result });
     }
@@ -448,6 +469,8 @@ export async function generateReply({
     );
   }
   const reply = parseReply(raw, context.images);
+  // Confere o dia da semana de toda data escrita na resposta (a IA às vezes erra).
+  reply.text = fixWeekdays(reply.text);
   // A assistente avisou que encerra o atendimento: marca a conversa (o job encerra depois).
   if (reply.close && closing) {
     const result = await callCloseTool(closing);

@@ -173,6 +173,7 @@ async function Overview() {
     { data: googleAccounts },
     { data: instagram },
     { data: unmarked },
+    { data: ceAccount },
   ] = await Promise.all([
     getClinicSettings(),
     count("faqs"),
@@ -257,7 +258,17 @@ async function Overview() {
       .lt("starts_at", dayStart)
       .order("starts_at", { ascending: false })
       .limit(10),
+    supabase
+      .from("clinica_experts_accounts")
+      .select("status")
+      .eq("clinic_id", clinic.id)
+      .maybeSingle(),
   ]);
+
+  // Agenda "conectada" para a clínica: alguma conta ligada, mesmo que a assistente ainda não use.
+  const agendaLinked =
+    (googleAccounts ?? []).some((a) => a.status === "ativo") ||
+    ceAccount?.status === "ativo";
 
   const steps = [
     {
@@ -289,6 +300,18 @@ async function Overview() {
       label: "Adicione fotos para a assistente enviar",
       href: "/painel/fotos",
       done: images >= 1,
+    },
+    {
+      label: "Conecte o WhatsApp ou o Instagram",
+      href: "/painel/whatsapp",
+      done:
+        Boolean(settings.whatsapp_phone_number_id) ||
+        instagram?.status === "ativo",
+    },
+    {
+      label: "Conecte a agenda e deixe a assistente usar",
+      href: "/painel/agenda",
+      done: Boolean(integration?.enabled),
     },
   ];
   const done = steps.filter((s) => s.done).length;
@@ -323,7 +346,12 @@ async function Overview() {
           ? googleDown
             ? { state: "warn", text: `${agendaName}: conecte de novo` }
             : { state: "ok", text: agendaName }
-          : { state: "off", text: "Não conectada" }
+          : agendaLinked
+            ? {
+                state: "warn",
+                text: "Conectada, mas a assistente não está usando",
+              }
+            : { state: "off", text: "Não conectada" }
       }
       instagram={{
         ...(instagram
@@ -561,66 +589,68 @@ function SetupCard({
   owner: boolean;
 }) {
   return (
-    <PanelCard>
-      <div className="flex items-center gap-5">
-        <ProgressRing percent={percent} />
-        <div>
-          <p className="font-display text-lg font-semibold">
-            Configure sua assistente
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {done} de {steps.length} passos concluídos. Este quadro some quando
-            tudo estiver pronto.
-          </p>
+    <div data-tour="passo-a-passo">
+      <PanelCard>
+        <div className="flex items-center gap-5">
+          <ProgressRing percent={percent} />
+          <div>
+            <p className="font-display text-lg font-semibold">
+              Configure sua assistente
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {done} de {steps.length} passos concluídos. Este quadro some
+              quando tudo estiver pronto.
+            </p>
+          </div>
         </div>
-      </div>
-      <ul className="mt-6 space-y-1">
-        {steps.map((s) => (
-          <li key={s.label}>
-            <Link
-              href={s.href}
-              className="group flex items-center gap-3 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-accent/50"
-            >
-              {s.done ? (
-                <CheckCircle2 className="size-5 shrink-0 text-emerald-500" />
-              ) : (
-                <Circle className="size-5 shrink-0 text-muted-foreground/50" />
-              )}
-              <span
-                className={cn(
-                  "flex-1",
-                  s.done && "text-muted-foreground line-through",
-                )}
+        <ul className="mt-6 space-y-1">
+          {steps.map((s) => (
+            <li key={s.label}>
+              <Link
+                href={s.href}
+                className="group flex items-center gap-3 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-accent/50"
               >
-                {s.label}
-              </span>
-              <ArrowRight className="size-4 text-muted-foreground opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {/* O passo a passo guiado não fica no menu: aparece aqui enquanto falta configurar. */}
-      <div className="mt-5 flex flex-wrap gap-2">
-        <Button
-          asChild
-          variant={done < 3 ? "default" : "outline"}
-          className="w-full sm:w-auto"
-        >
-          <Link href="/painel/comecar">
-            <Rocket />
-            Fazer o passo a passo guiado
-          </Link>
-        </Button>
-        {owner && (
-          <Button asChild variant="outline" className="w-full sm:w-auto">
-            <Link href="/painel/preencher">
-              <Sparkles />
-              Preencher com IA
+                {s.done ? (
+                  <CheckCircle2 className="size-5 shrink-0 text-emerald-500" />
+                ) : (
+                  <Circle className="size-5 shrink-0 text-muted-foreground/50" />
+                )}
+                <span
+                  className={cn(
+                    "flex-1",
+                    s.done && "text-muted-foreground line-through",
+                  )}
+                >
+                  {s.label}
+                </span>
+                <ArrowRight className="size-4 text-muted-foreground opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+        {/* O passo a passo guiado não fica no menu: aparece aqui enquanto falta configurar. */}
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button
+            asChild
+            variant={done < 3 ? "default" : "outline"}
+            className="w-full sm:w-auto"
+          >
+            <Link href="/painel/comecar">
+              <Rocket />
+              Fazer o passo a passo guiado
             </Link>
           </Button>
-        )}
-      </div>
-    </PanelCard>
+          {owner && (
+            <Button asChild variant="outline" className="w-full sm:w-auto">
+              <Link href="/painel/preencher">
+                <Sparkles />
+                Preencher com IA
+              </Link>
+            </Button>
+          )}
+        </div>
+      </PanelCard>
+    </div>
   );
 }
 

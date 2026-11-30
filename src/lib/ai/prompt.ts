@@ -27,8 +27,20 @@ export type AssistantContext = {
   };
   faqs: { question: string; answer: string }[];
   questions: { question: string }[];
-  images: { id: string; storage_path: string; description: string }[];
-  services: { name: string; duration_minutes: number; kind: string }[];
+  images: {
+    id: string;
+    storage_path: string;
+    description: string;
+    /** Fotos com o mesmo álbum vão juntas (veja albumOf). */
+    album?: string;
+  }[];
+  services: {
+    name: string;
+    duration_minutes: number;
+    kind: string;
+    /** A avaliação que vale para este procedimento; null = qualquer avaliação. */
+    required_evaluation?: string | null;
+  }[];
   professionals: { name: string }[];
 };
 
@@ -97,9 +109,16 @@ function bookingDataRule(rawFields: unknown, knownFields: string[]) {
 }
 
 /** Como cada tipo de procedimento aparece na lista que a IA recebe. */
-function serviceTag(kind: string, requireEvaluation: boolean) {
+function serviceTag(
+  kind: string,
+  requireEvaluation: boolean,
+  requiredEvaluation?: string | null,
+) {
   if (kind === "avaliacao") return " (avaliação)";
-  if (requireEvaluation && kind === "procedimento") return " (exige avaliação)";
+  if (requireEvaluation && kind === "procedimento")
+    return requiredEvaluation
+      ? ` (exige avaliação: "${requiredEvaluation}")`
+      : " (exige avaliação)";
   return "";
 }
 
@@ -146,6 +165,110 @@ function businessHoursSection(clinic: AssistantContext["clinic"], now: Date) {
     );
   }
   return lines.join("\n");
+}
+
+const MAX_ALBUM_PHOTOS = 10;
+
+/** As fotos do mesmo álbum da foto escolhida (ela primeiro), ou só ela se não tiver álbum. */
+export function albumOf(
+  image: AssistantContext["images"][number],
+  images: AssistantContext["images"],
+) {
+  const album = image.album?.trim().toLowerCase();
+  if (!album) return [image];
+  return [
+    image,
+    ...images.filter(
+      (other) =>
+        other.id !== image.id && other.album?.trim().toLowerCase() === album,
+    ),
+  ].slice(0, MAX_ALBUM_PHOTOS);
+}
+
+/**
+ * O que a IA vê na lista de fotos: cada foto avulsa, e cada álbum uma vez só (no número da
+ * primeira foto dele), com as descrições das fotos juntas.
+ */
+function photoEntries(images: AssistantContext["images"]) {
+  const seen = new Set<string>();
+  const entries: {
+    index: number;
+    label: string;
+    members: AssistantContext["images"];
+  }[] = [];
+  images.forEach((img, index) => {
+    const album = img.album?.trim();
+    if (!album) {
+      entries.push({ index, label: img.description, members: [img] });
+      return;
+    }
+    if (seen.has(album.toLowerCase())) return;
+    seen.add(album.toLowerCase());
+    const members = albumOf(img, images);
+    const details = [...new Set(members.map((m) => m.description.trim()))]
+      .join(" / ")
+      .slice(0, 600);
+    entries.push({
+      index,
+      label: `ÁLBUM "${album}" (${members.length} fotos, vão todas juntas): ${details}`,
+      members,
+    });
+  });
+  return entries;
+}
+
+/**
+ * Os próximos 14 dias já com o dia da semana, para a IA nunca precisar calcular datas (os modelos
+ * erram "amanhã, quarta-feira" com frequência). Dias fechados vêm marcados.
+ */
+export function calendarSection(
+  clinic: Pick<AssistantContext["clinic"], "work_days" | "works_on_holidays">,
+  now: Date,
+) {
+  const lines = [
+    'CALENDÁRIO DOS PRÓXIMOS DIAS (use SEMPRE esta lista para dizer o dia da semana de uma data e para entender "amanhã", "sexta", "semana que vem"; nunca calcule por conta própria):',
+  ];
+  for (let i = 0; i < 14; i++) {
+    const day = new Date(now.getTime() + i * 24 * 3600_000);
+    const label = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      weekday: "long",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }).format(day);
+    const iso = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Sao_Paulo",
+    }).format(day);
+    const weekday = isoWeekday(day);
+    const notes: string[] = [];
+    if (i === 0) notes.push("hoje");
+    if (i === 1) notes.push("amanhã");
+    if (i === 2) notes.push("depois de amanhã");
+    const holiday = nationalHolidayOn(day);
+    if (holiday) {
+      notes.push(
+        clinic.works_on_holidays
+          ? `feriado: ${holiday}`
+          : `feriado: ${holiday}, clínica fechada`,
+      );
+    } else if (clinic.work_days.length && !clinic.work_days.includes(weekday)) {
+      notes.push("clínica fechada");
+    }
+    lines.push(
+      `- ${label} (${iso})${notes.length ? ` — ${notes.join(", ")}` : ""}`,
+    );
+  }
+  return lines.join("\n");
+}
+
+/** 1 = segunda ... 7 = domingo, no horário de Brasília (mesmo padrão de work_days). */
+function isoWeekday(date: Date) {
+  const name = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    weekday: "short",
+  }).format(date);
+  return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(name) + 1;
 }
 
 /**
@@ -233,12 +356,12 @@ export function buildSystemPrompt(
         ? ` e só vale por ${clinic.evaluation_validity_days} dias depois dela (o procedimento precisa acontecer dentro desse prazo)`
         : "";
       rules.push(
-        `- Esta clínica faz uma AVALIAÇÃO antes dos procedimentos marcados como "exige avaliação" na lista abaixo. Eles só podem ser agendados para quem já fez a avaliação${validity}. Quem ainda não fez, ou está fora do prazo, deve primeiro agendar a avaliação: explique isso com gentileza e ofereça os horários da avaliação. A agenda confere isso sozinha; se uma ferramenta responder com motivo "avaliacao_necessaria", siga a orientação do erro, sem insistir no procedimento.`,
+        `- Esta clínica faz uma AVALIAÇÃO antes dos procedimentos marcados como "exige avaliação" na lista abaixo. Eles só podem ser agendados para quem já fez a avaliação${validity}. Quando o item indica qual avaliação (ex.: exige avaliação: "Avaliação de micro"), só aquela vale. Quem ainda não fez, ou está fora do prazo, deve primeiro agendar a avaliação certa: explique isso com gentileza e ofereça os horários da avaliação. A agenda confere isso sozinha; se uma ferramenta responder com motivo "avaliacao_necessaria", siga a orientação do erro, sem insistir no procedimento.`,
       );
     }
     if (professionals.length > 1) {
       rules.push(
-        '- Esta clínica tem mais de um profissional (lista abaixo). Antes de consultar disponibilidade ou criar um agendamento, pergunte com qual profissional a pessoa quer ser atendida (a menos que ela já tenha dito). Use EXATAMENTE o nome cadastrado no campo "profissional" das ferramentas de agenda; nunca invente ou abrevie um nome.',
+        '- Esta clínica tem mais de um profissional (lista abaixo). Antes de consultar disponibilidade ou criar um agendamento, pergunte com qual profissional a pessoa quer ser atendida (a menos que ela já tenha dito). Se ela disser que não tem preferência (ou que tanto faz), NÃO pergunte de novo: use o PRIMEIRO da lista, que é a prioridade da clínica; se ele não tiver horário que sirva, consulte o segundo, e assim por diante. Use EXATAMENTE o nome cadastrado no campo "profissional" das ferramentas de agenda; nunca invente ou abrevie um nome.',
       );
     }
   }
@@ -283,7 +406,7 @@ export function buildSystemPrompt(
         services
           .map(
             (s) =>
-              `- ${s.name}: ${s.duration_minutes} minutos${serviceTag(s.kind, clinic.require_evaluation)}`,
+              `- ${s.name}: ${s.duration_minutes} minutos${serviceTag(s.kind, clinic.require_evaluation, s.required_evaluation)}`,
           )
           .join("\n"),
     );
@@ -292,7 +415,7 @@ export function buildSystemPrompt(
   if (agendaEnabled && professionals.length) {
     parts.push(
       (professionals.length > 1
-        ? 'PROFISSIONAIS DA CLÍNICA (pergunte com qual a pessoa quer ser atendida antes de consultar disponibilidade ou agendar; use o nome exato no campo "profissional"):\n'
+        ? 'PROFISSIONAIS DA CLÍNICA, em ordem de prioridade (pergunte com qual a pessoa quer ser atendida antes de consultar disponibilidade ou agendar; sem preferência, siga esta ordem; use o nome exato no campo "profissional"):\n'
         : 'PROFISSIONAL DA CLÍNICA (só há um; use este nome exato no campo "profissional" das ferramentas de agenda, sem precisar perguntar):\n') +
         professionals.map((p) => `- ${p.name}`).join("\n"),
     );
@@ -300,6 +423,7 @@ export function buildSystemPrompt(
 
   const hours = businessHoursSection(clinic, now);
   if (hours) parts.push(hours);
+  parts.push(calendarSection(clinic, now));
 
   if (clinic.business_info.trim()) {
     parts.push(`INFORMAÇÕES DA CLÍNICA:\n${clinic.business_info.trim()}`);
@@ -326,17 +450,19 @@ export function buildSystemPrompt(
         "não são dados de um paciente específico sendo compartilhados sem permissão, é material de divulgação). " +
         "Você TEM autorização para enviá-las; não recuse por conta própria nem peça para a pessoa aguardar um humano só para ver uma foto desta lista. " +
         "Para enviar, escreva [[FOTO:N]] (N é o número da foto) sozinho em uma linha ao final da resposta, EXATAMENTE nesse formato (colchetes duplos, sem espaço depois dos dois-pontos), " +
-        "somente quando a descrição combinar com o que a pessoa pediu ou com o assunto, no máximo uma foto por resposta. " +
+        "somente quando a descrição combinar com o que a pessoa pediu ou com o assunto, no máximo um marcador por resposta. " +
+        "Um item marcado como ÁLBUM envia todas as fotos dele de uma vez com um único marcador. " +
         'REGRA RÍGIDA: se o seu texto disser algo como "vou te mandar", "aqui está", "veja esta foto" ou qualquer frase que dê a entender que uma foto foi anexada, ' +
         "você É OBRIGADA a incluir o marcador [[FOTO:N]] correspondente nessa mesma resposta; nunca diga que está enviando uma foto sem incluir o marcador. " +
         "Se não houver uma foto desta lista que combine de verdade com o pedido, NÃO diga que vai mandar foto nenhuma; só explique em texto.\n" +
-        images
-          .map((img, i) => `- FOTO ${i + 1}: ${img.description}`)
+        photoEntries(images)
+          .map(({ index, label }) => `- FOTO ${index + 1}: ${label}`)
           .join("\n"),
     );
-    const sent = images
-      .map((img, i) => (sentImageIds.includes(img.id) ? `FOTO ${i + 1}` : null))
-      .filter(Boolean);
+    // Um álbum conta como enviado se qualquer foto dele já foi.
+    const sent = photoEntries(images)
+      .filter(({ members }) => members.some((m) => sentImageIds.includes(m.id)))
+      .map(({ index }) => `FOTO ${index + 1}`);
     if (sent.length) {
       parts.push(
         "FOTOS JÁ ENVIADAS NESTA CONVERSA (não envie de novo nenhuma destas, mesmo que o assunto volte a aparecer; " +
@@ -393,10 +519,9 @@ export function parseReply(raw: string, images: AssistantContext["images"]) {
   const wanted = [...raw.matchAll(/\[\[\s*FOTO\s*:\s*(\d+)\s*\]\]/gi)].map(
     (m) => Number(m[1]),
   );
-  const chosen = wanted
-    .map((n) => images[n - 1])
-    .filter(Boolean)
-    .slice(0, 1);
+  // Uma foto por resposta; se ela for de um álbum, vão todas as fotos do álbum.
+  const first = wanted.map((n) => images[n - 1]).find(Boolean);
+  const chosen = first ? albumOf(first, images) : [];
   // Só nos comentários do Instagram: não vale a pena responder no privado.
   const ignore = /\[\[\s*IGNORAR\s*\]\]/i.test(raw);
   // Encerramento combinado (veja lib/ai/closing). Aceita também o nome antigo da ferramenta.

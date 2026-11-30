@@ -459,8 +459,7 @@ async function answerWithAi(
 
   await reply(admin, clinic, sender, conversation.id, from, {
     text: generated.text,
-    imageId: commentId ? null : (generated.images[0]?.id ?? null),
-    imagePath: commentId ? null : (generated.images[0]?.storage_path ?? null),
+    images: commentId ? [] : generated.images,
     commentId,
   });
   await countAiMessage(admin, subscriptionId);
@@ -486,8 +485,8 @@ async function reply(
   to: string,
   message: {
     text: string;
-    imageId?: string | null;
-    imagePath?: string | null;
+    /** Uma foto, ou todas as de um álbum. */
+    images?: { id: string; storage_path: string }[];
     commentId?: string | null;
   },
 ) {
@@ -499,15 +498,15 @@ async function reply(
   }
 
   let sentImageId: string | null = null;
-  if (message.imageId && message.imagePath) {
+  for (const image of message.images ?? []) {
     try {
       lastId =
         (await sendInstagramImage(
           sender,
           to,
-          publicImageUrl(message.imagePath),
+          publicImageUrl(image.storage_path),
         )) ?? lastId;
-      sentImageId = message.imageId;
+      sentImageId = image.id;
     } catch (e) {
       console.error("[instagram] envio da foto:", (e as Error).message);
     }

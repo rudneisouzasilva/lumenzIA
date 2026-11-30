@@ -1161,6 +1161,7 @@ export type Database = {
       };
       images: {
         Row: {
+          album: string;
           clinic_id: string;
           created_at: string;
           description: string;
@@ -1170,6 +1171,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          album?: string;
           clinic_id: string;
           created_at?: string;
           description: string;
@@ -1178,6 +1180,7 @@ export type Database = {
           storage_path: string;
         };
         Update: {
+          album?: string;
           clinic_id?: string;
           created_at?: string;
           description?: string;
@@ -1730,6 +1733,7 @@ export type Database = {
       };
       services: {
         Row: {
+          required_evaluation_id: string | null;
           clinic_id: string;
           duration_minutes: number;
           id: string;
@@ -1739,6 +1743,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          required_evaluation_id?: string | null;
           clinic_id: string;
           duration_minutes?: number;
           id?: string;
@@ -1747,6 +1752,7 @@ export type Database = {
           sort_order?: number;
         };
         Update: {
+          required_evaluation_id?: string | null;
           clinic_id?: string;
           duration_minutes?: number;
           id?: string;

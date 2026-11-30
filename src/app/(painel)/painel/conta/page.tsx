@@ -126,6 +126,20 @@ async function Account() {
         <AppSetup publicKey={pushPublicKey()} />
       </PanelCard>
 
+      <PanelCard title="Passeio pelo painel">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            Mostra de novo onde fica cada coisa no menu.
+          </p>
+          <Link
+            href="/painel?passeio=1"
+            className="inline-flex h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium hover:bg-muted"
+          >
+            Ver o passeio de novo
+          </Link>
+        </div>
+      </PanelCard>
+
       <PanelCard title="Trocar senha">
         <PasswordForm />
       </PanelCard>

@@ -29,7 +29,7 @@ async function Photos() {
   const { supabase, clinic } = await getPanelContext();
   const { data, error } = await supabase
     .from("images")
-    .select("id, storage_path, description")
+    .select("id, storage_path, description, album")
     .eq("clinic_id", clinic.id)
     .order("created_at");
   if (error) throw new Error(error.message);
