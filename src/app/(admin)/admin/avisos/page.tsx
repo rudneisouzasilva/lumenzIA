@@ -20,6 +20,7 @@ const KIND: Record<string, string> = {
   webhook: "Webhook recusado",
   tarefa: "Tarefa automática",
   pagamento: "Pagamento",
+  conexao: "Canal desconectado",
 };
 
 export default function AlertsPage() {

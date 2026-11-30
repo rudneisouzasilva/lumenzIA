@@ -140,6 +140,14 @@ export function TestChat({
         },
       ]);
       inputRef.current?.focus();
+      // Avisa quando o limite de testes do mês estiver acabando (sem repetir a cada mensagem).
+      if ([20, 10, 5, 1, 0].includes(result.testsLeft)) {
+        toast.info(
+          result.testsLeft === 0
+            ? "Esta foi a última mensagem de teste do mês. O limite volta no dia 1º."
+            : `Restam ${result.testsLeft} mensagens de teste neste mês.`,
+        );
+      }
     });
   };
 

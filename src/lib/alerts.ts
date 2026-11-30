@@ -18,7 +18,8 @@ export type AlertKind =
   | "mensagem" // erro ao processar uma mensagem recebida
   | "webhook" // aviso da Meta ou do Mercado Pago recusado (assinatura ou chave)
   | "tarefa" // uma tarefa automática (lembretes, retomadas, agenda, classificação) falhou
-  | "pagamento"; // aviso do Mercado Pago não processado
+  | "pagamento" // aviso do Mercado Pago não processado
+  | "conexao"; // o WhatsApp ou o Instagram de uma clínica caiu (ou está perto de cair)
 
 const TITLES: Record<AlertKind, string> = {
   ia: "A IA falhou ao responder",
@@ -27,6 +28,7 @@ const TITLES: Record<AlertKind, string> = {
   webhook: "Aviso recusado no webhook",
   tarefa: "Tarefa automática falhou",
   pagamento: "Aviso de pagamento não processado",
+  conexao: "Canal de uma clínica desconectado",
 };
 
 /** Quantas repetições do mesmo problema entram no histórico dentro de uma janela. */
@@ -40,6 +42,7 @@ const WINDOW_MINUTES: Record<AlertKind, number> = {
   webhook: 360, // robôs da internet batem nos webhooks: só o suficiente para notar
   tarefa: 120,
   pagamento: 60,
+  conexao: 24 * 60, // a clínica também é avisada; um e-mail por dia basta
 };
 
 const HINTS: Record<AlertKind, string> = {
@@ -54,6 +57,8 @@ const HINTS: Record<AlertKind, string> = {
     "Lembretes, retomadas, sincronização da agenda ou classificação podem ter ficado para trás. Veja o horário nos Logs da Vercel.",
   pagamento:
     "Uma assinatura pode não ter sido ativada ou renovada. Confira a clínica em /admin e o painel do Mercado Pago.",
+  conexao:
+    "A clínica já foi avisada para conectar de novo no painel. Vale entrar em contato para ajudar: sem o canal, a assistente não responde por ele.",
 };
 
 export async function alertAdmins({

@@ -84,7 +84,8 @@ function SystemCard({
       className={cn(
         "flex flex-col rounded-2xl border bg-card p-5 shadow-sm",
         status === "em-uso" && "border-emerald-500/40",
-        status === "em-breve" && "opacity-70",
+        // Sem opacidade no cartão inteiro: o texto e a etiqueta precisam continuar legíveis.
+        status === "em-breve" && "border-dashed bg-muted/30 shadow-none",
       )}
     >
       <div className="flex items-start justify-between gap-3">

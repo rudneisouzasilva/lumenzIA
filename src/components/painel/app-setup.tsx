@@ -9,6 +9,7 @@ import {
   savePushSubscription,
 } from "@/app/(painel)/painel/actions";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /** A chave pública VAPID vem em base64url; o navegador quer os bytes. */
 function keyBytes(base64: string) {
@@ -127,6 +128,8 @@ export function AppSetup({ publicKey }: { publicKey: string | null }) {
 
   return (
     <div className="space-y-5 text-sm">
+      <PushTutorial ios={s.ios} />
+
       <div className="space-y-2">
         <p className="font-medium">Instalar o painel como app</p>
         {s.installed ? (
@@ -155,8 +158,10 @@ export function AppSetup({ publicKey }: { publicKey: string | null }) {
       <div className="space-y-2 border-t pt-5">
         <p className="font-medium">Avisos neste aparelho</p>
         <p className="text-muted-foreground">
-          Uma notificação quando um paciente pede atendimento da equipe, mesmo
-          com o painel fechado. Sem dados do paciente na tela bloqueada.
+          Uma notificação quando um paciente pede atendimento da equipe, quando
+          o plano está acabando ou quando o WhatsApp, o Instagram ou a agenda
+          desconectam, mesmo com o painel fechado. Sem dados do paciente na tela
+          bloqueada.
         </p>
         {!publicKey ? (
           <p className="text-muted-foreground">
@@ -191,5 +196,66 @@ export function AppSetup({ publicKey }: { publicKey: string | null }) {
         )}
       </div>
     </div>
+  );
+}
+
+const STEPS = {
+  iphone: [
+    "Abra o painel da LumenzIA pelo Safari (pelo Chrome do iPhone os avisos não funcionam).",
+    "Toque no botão Compartilhar, o quadrado com a seta para cima, na barra de baixo.",
+    "Role a lista e toque em “Adicionar à Tela de Início”, depois em “Adicionar”.",
+    "Feche o Safari e abra o painel pelo ícone da LumenzIA que apareceu na tela de início.",
+    "Entre em Minha conta e toque em “Ativar avisos neste aparelho”.",
+    "Quando o iPhone perguntar, toque em “Permitir”.",
+  ],
+  android: [
+    "Abra o painel da LumenzIA pelo Chrome.",
+    "Toque nos três pontinhos, no canto de cima, e depois em “Instalar app” ou “Adicionar à tela inicial”.",
+    "Abra o painel pelo ícone da LumenzIA que apareceu na tela inicial.",
+    "Entre em Minha conta e toque em “Ativar avisos neste aparelho”.",
+    "Quando o celular perguntar, toque em “Permitir”.",
+  ],
+} as const;
+
+/**
+ * Passo a passo para ligar os avisos no celular, com a aba do aparelho de quem está vendo já
+ * aberta. Cada pessoa da equipe faz isso uma vez em cada aparelho.
+ */
+function PushTutorial({ ios }: { ios: boolean }) {
+  return (
+    <details className="group rounded-xl border bg-muted/30 p-4" open>
+      <summary className="cursor-pointer font-medium select-none">
+        Como receber os avisos no celular
+      </summary>
+      <p className="mt-2 text-muted-foreground">
+        Faça uma vez em cada celular que vai receber os avisos. Leva menos de um
+        minuto.
+      </p>
+      <Tabs defaultValue={ios ? "iphone" : "android"} className="mt-3">
+        <TabsList>
+          <TabsTrigger value="iphone">iPhone</TabsTrigger>
+          <TabsTrigger value="android">Android</TabsTrigger>
+        </TabsList>
+        {(["iphone", "android"] as const).map((device) => (
+          <TabsContent key={device} value={device}>
+            <ol className="mt-2 space-y-2">
+              {STEPS[device].map((step, i) => (
+                <li key={step} className="flex gap-3">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                    {i + 1}
+                  </span>
+                  <span className="pt-0.5">{step}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-3 text-xs text-muted-foreground">
+              {device === "iphone"
+                ? "Precisa do iOS 16.4 ou mais novo. Se os avisos não chegarem, veja em Ajustes › Notificações › LumenzIA se estão permitidos e se o modo Foco não está bloqueando."
+                : "Se os avisos não chegarem, veja em Configurações › Apps › LumenzIA (ou Chrome) › Notificações se estão permitidos, e se a economia de bateria não está bloqueando."}
+            </p>
+          </TabsContent>
+        ))}
+      </Tabs>
+    </details>
   );
 }

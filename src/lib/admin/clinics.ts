@@ -33,6 +33,12 @@ export type ClinicChannels = {
   agenda: string | null;
   /** A assistente está usando a agenda para ver horários e marcar. */
   agendaEnabled: boolean;
+  /** O Instagram já esteve conectado e caiu (precisa conectar de novo). */
+  instagramDropped: boolean;
+  /** A renovação do Instagram está falhando nos últimos dias (ainda não caiu). */
+  instagramExpiring: boolean;
+  /** Quando a Meta recusou o WhatsApp da clínica por conexão caída, nos últimos dias. */
+  whatsappLostAt: string | null;
 };
 
 export type ClientRow = AdminClinicRow & {

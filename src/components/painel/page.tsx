@@ -38,14 +38,18 @@ export function PanelCard({
   description,
   children,
   className,
+  id,
 }: {
   title?: string;
   description?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  /** Âncora para link direto (ex.: /painel/conta#app-no-celular). */
+  id?: string;
 }) {
   return (
     <section
+      id={id}
       className={cn(
         "rounded-2xl border bg-card p-5 shadow-sm sm:p-6",
         className,

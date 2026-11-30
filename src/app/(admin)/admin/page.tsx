@@ -33,19 +33,38 @@ export default function ClientsPage() {
   );
 }
 
+/** Fora do componente: o horário de agora não é parte da renderização. */
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 86_400_000).toISOString();
+
 const num = (n: number) => new Intl.NumberFormat("pt-BR").format(n);
 
 async function Clients() {
   const { supabase } = await getAdminContext();
-  const [clinics, instagram, google, clinicaExperts, integrations] =
+  const recent = daysAgo(3);
+  const [clinics, instagram, google, clinicaExperts, integrations, drops] =
     await Promise.all([
       supabase.rpc("admin_clinics"),
       supabase.from("instagram_accounts").select("clinic_id, username, status"),
       supabase.from("google_accounts").select("clinic_id, status"),
       supabase.from("clinica_experts_accounts").select("clinic_id, status"),
       supabase.from("integrations").select("clinic_id, enabled, mode"),
+      // Canais que caíram nos últimos dias (avisos de "conexao" em /admin/avisos).
+      supabase
+        .from("system_alert_log")
+        .select("clinic_id, scope, created_at")
+        .eq("kind", "conexao")
+        .gte("created_at", recent)
+        .order("created_at", { ascending: false }),
     ]);
-  for (const res of [clinics, instagram, google, clinicaExperts, integrations])
+  for (const res of [
+    clinics,
+    instagram,
+    google,
+    clinicaExperts,
+    integrations,
+    drops,
+  ])
     if (res.error) throw new Error(res.error.message);
 
   const instagramBy = new Map(
@@ -53,6 +72,19 @@ async function Clients() {
       .data!.filter((a) => a.status === "ativo")
       .map((a) => [a.clinic_id, a.username ? `@${a.username}` : "conectado"]),
   );
+  const instagramDropped = new Set(
+    instagram
+      .data!.filter((a) => a.status === "desconectado")
+      .map((a) => a.clinic_id),
+  );
+  const whatsappLost = new Map<string, string>();
+  const instagramExpiring = new Set<string>();
+  for (const d of drops.data!) {
+    if (!d.clinic_id) continue;
+    if (d.scope === "whatsapp" && !whatsappLost.has(d.clinic_id))
+      whatsappLost.set(d.clinic_id, d.created_at);
+    if (d.scope === "instagram-renovacao") instagramExpiring.add(d.clinic_id);
+  }
   const googleOn = new Set(
     google.data!.filter((a) => a.status === "ativo").map((a) => a.clinic_id),
   );
@@ -85,6 +117,12 @@ async function Clients() {
           ? "Agenda sob medida"
           : null,
     agendaEnabled: enabledOn.has(row.id),
+    instagramDropped: instagramDropped.has(row.id),
+    instagramExpiring: instagramExpiring.has(row.id) && instagramBy.has(row.id),
+    // Só vale se o WhatsApp ainda é o mesmo de quando caiu (não foi tirado nem trocado).
+    whatsappLostAt: row.whatsapp_phone_number_id
+      ? (whatsappLost.get(row.id) ?? null)
+      : null,
   }));
   const active = rows.filter(
     (r) => r.access !== "vencida" && r.access !== "sem",

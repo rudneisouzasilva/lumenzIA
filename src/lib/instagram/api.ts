@@ -1,5 +1,10 @@
 import "server-only";
 
+import {
+  isConnectionLost,
+  reportInstagramLost,
+} from "@/lib/notifications/connection";
+
 /**
  * Chamadas à API do Instagram (login do Instagram, graph.instagram.com), com o token de cada
  * clínica. Sem INSTAGRAM_API_VERSION, a Meta usa a versão mais antiga ainda disponível.
@@ -75,16 +80,27 @@ export async function instagramApi<T>(
 
 type SendResult = { recipient_id?: string; message_id?: string };
 
-function send(
+async function send(
   sender: InstagramSender,
   recipient: { id: string } | { comment_id: string },
   message: Record<string, unknown>,
 ) {
-  return instagramApi<SendResult>("me/messages", {
-    method: "POST",
-    token: sender.accessToken,
-    body: { recipient, message },
-  });
+  try {
+    return await instagramApi<SendResult>("me/messages", {
+      method: "POST",
+      token: sender.accessToken,
+      body: { recipient, message },
+    });
+  } catch (e) {
+    // Token retirado ou conta bloqueada: o Instagram caiu, não só esta mensagem.
+    if (e instanceof InstagramError && isConnectionLost(e.code)) {
+      await reportInstagramLost(
+        sender.igUserId,
+        `erro ${e.code} da Meta: ${e.message}`,
+      );
+    }
+    throw e;
+  }
 }
 
 /** Quebra o texto em partes de até 1000 caracteres, de preferência entre parágrafos ou frases. */

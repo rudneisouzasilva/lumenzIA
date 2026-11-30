@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { reportConnectionLost } from "@/lib/notifications/connection";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -98,6 +99,19 @@ export async function refreshInstagramTokens(budgetMs: number) {
           ...(expired ? { status: "desconectado" } : {}),
         })
         .eq("clinic_id", account.clinic_id);
+      // Vencido: avisa que caiu. Faltando uma semana ou menos: avisa para reconectar com folga.
+      // Antes disso, uma falha passageira só fica no registro (o job tenta de novo amanhã).
+      const expiresSoon =
+        account.token_expires_at &&
+        Date.parse(account.token_expires_at) < Date.now() + 7 * 86_400_000;
+      if (expired || expiresSoon) {
+        await reportConnectionLost({
+          clinicId: account.clinic_id,
+          channel: "instagram",
+          detail: `renovação da conexão falhou: ${message}`,
+          warning: !expired,
+        });
+      }
     }
   }
   return { refreshed, failed };
