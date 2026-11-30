@@ -122,7 +122,7 @@ async function Account() {
         </PanelCard>
       )}
 
-      <PanelCard title="App no celular">
+      <PanelCard title="App no celular e avisos" id="app-no-celular">
         <AppSetup publicKey={pushPublicKey()} />
       </PanelCard>
 

@@ -201,6 +201,16 @@ export function NotificationSettingsForm({
             não consegue ajudar) ou quando o limite de mensagens do plano acaba.
             O aviso também aparece no painel, em Conversas.
           </p>
+          <p className="mt-2 text-sm">
+            Cada pessoa também pode receber no próprio celular, como aviso de
+            app.{" "}
+            <Link
+              href="/painel/conta#app-no-celular"
+              className="font-medium text-primary hover:underline"
+            >
+              Ver como ativar no iPhone e no Android
+            </Link>
+          </p>
         </div>
         <div className="divide-y rounded-xl border px-4 py-3">
           {STAFF_CHANNELS.map((channel) => (
