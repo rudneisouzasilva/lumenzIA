@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CircleAlert } from "lucide-react";
 
-import type { AccessStatus, AdminClinicRow } from "@/lib/admin/clinics";
+import type { ClientRow } from "@/lib/admin/clinics";
 import { formatDate, formatPhone } from "@/lib/format";
 
 /** Fora do componente: o horário de agora não é parte da renderização. */
@@ -9,12 +9,12 @@ const currentTime = () => Date.now();
 
 const DAY = 86_400_000;
 
-type Row = AdminClinicRow & { access: AccessStatus };
+type Row = ClientRow;
 type Risk = { label: string; weight: number };
 
 /**
  * Por que vale ligar para esta clínica agora, do mais urgente para o menos. Vazio = tudo certo.
- * Mesmos dados da tabela de clientes (admin_clinics), sem consulta extra.
+ * Mesmos dados da tabela de clientes (admin_clinics, mais canais e agenda), sem consulta extra.
  */
 export function clinicRisks(r: Row, now = currentTime()): Risk[] {
   const risks: Risk[] = [];
@@ -62,6 +62,15 @@ export function clinicRisks(r: Row, now = currentTime()): Risk[] {
       });
   }
   if (!r.is_active) risks.push({ label: "Assistente desligada", weight: 45 });
+  // A clínica tira mais proveito do plano usando tudo: vale ajudar a conectar o que falta.
+  if (!r.agenda) risks.push({ label: "Agenda não conectada", weight: 35 });
+  else if (!r.agendaEnabled)
+    risks.push({
+      label: "Agenda conectada, mas a assistente não usa",
+      weight: 35,
+    });
+  if (!r.instagram)
+    risks.push({ label: "Instagram não conectado", weight: 30 });
   return risks.sort((a, b) => b.weight - a.weight);
 }
 

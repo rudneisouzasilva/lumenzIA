@@ -77,11 +77,11 @@ export function ClinicTabs({
         </TabsTrigger>
         <TabsTrigger value="templates">
           <FileText />
-          Templates
+          Modelos antigos
         </TabsTrigger>
         <TabsTrigger value="agenda">
           <CalendarCog />
-          Agenda
+          Agenda sob medida
         </TabsTrigger>
         <TabsTrigger value="auditoria">
           <ScrollText />

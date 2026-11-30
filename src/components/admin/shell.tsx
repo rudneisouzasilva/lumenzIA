@@ -23,14 +23,27 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const NAV = [
-  { href: "/admin", label: "Clientes", icon: Building2 },
-  { href: "/admin/faturamento", label: "Faturamento", icon: Wallet },
-  { href: "/admin/acessos", label: "Acessos", icon: Gift },
-  { href: "/admin/planos", label: "Planos", icon: Tags },
-  { href: "/admin/avisos", label: "Avisos de erro", icon: BellRing },
-  { href: "/admin/auditoria", label: "Auditoria", icon: ScrollText },
-  { href: "/admin/lancamento", label: "Lançamento", icon: Rocket },
+const NAV_GROUPS = [
+  {
+    title: "Clientes",
+    items: [{ href: "/admin", label: "Clientes", icon: Building2 }],
+  },
+  {
+    title: "Financeiro",
+    items: [
+      { href: "/admin/faturamento", label: "Faturamento", icon: Wallet },
+      { href: "/admin/planos", label: "Planos", icon: Tags },
+      { href: "/admin/acessos", label: "Cortesias", icon: Gift },
+    ],
+  },
+  {
+    title: "Sistema",
+    items: [
+      { href: "/admin/avisos", label: "Avisos de erro", icon: BellRing },
+      { href: "/admin/auditoria", label: "Auditoria", icon: ScrollText },
+      { href: "/admin/lancamento", label: "Lançamento", icon: Rocket },
+    ],
+  },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -103,34 +116,51 @@ function LiveAdminNav() {
 
 function AdminNav({ pathname }: { pathname: string }) {
   return (
-    <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto overflow-y-hidden px-4 sm:px-6">
-      {NAV.map((item) => {
-        const active = isActive(pathname, item.href);
-        const Icon = item.icon;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "relative flex h-11 items-center gap-2 px-3 text-sm whitespace-nowrap transition-colors",
-              active
-                ? "font-medium text-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Icon className="size-4" />
-            {item.label}
-            {active && (
-              <motion.span
-                layoutId="admin-tab"
-                aria-hidden
-                className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
-              />
-            )}
-          </Link>
-        );
-      })}
+    <nav className="mx-auto flex max-w-7xl overflow-x-auto overflow-y-hidden px-4 sm:px-6">
+      {NAV_GROUPS.map((group, i) => (
+        <div
+          key={group.title}
+          role="group"
+          aria-label={group.title}
+          className="flex shrink-0 items-center gap-1"
+        >
+          {i > 0 && (
+            <span aria-hidden className="mx-2 h-5 w-px shrink-0 bg-border" />
+          )}
+          {group.items.length > 1 && (
+            <span className="hidden pr-1 text-[11px] font-medium tracking-wide text-muted-foreground/70 uppercase lg:inline">
+              {group.title}
+            </span>
+          )}
+          {group.items.map((item) => {
+            const active = isActive(pathname, item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative flex h-11 items-center gap-2 px-3 text-sm whitespace-nowrap transition-colors",
+                  active
+                    ? "font-medium text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="size-4" />
+                {item.label}
+                {active && (
+                  <motion.span
+                    layoutId="admin-tab"
+                    aria-hidden
+                    className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
+                  />
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }

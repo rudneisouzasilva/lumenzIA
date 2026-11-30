@@ -8,25 +8,35 @@ import { Input } from "@/components/ui/input";
 import {
   ACCESS_LABELS,
   type AccessStatus,
-  type AdminClinicRow,
+  type ClientRow,
 } from "@/lib/admin/clinics";
 import { cn } from "@/lib/utils";
 
-type Row = AdminClinicRow & { access: AccessStatus };
+type Row = ClientRow;
+
+const paying = (r: Row) => r.access === "ativa" || r.access === "tolerancia";
 
 const FILTERS = [
   { id: "todas", label: "Todas", test: () => true },
   {
     id: "em-dia",
     label: "Em dia",
-    test: (r: Row) => r.access === "ativa" || r.access === "tolerancia",
+    test: paying,
   },
   {
     id: "sem-whatsapp",
     label: "Sem WhatsApp",
-    test: (r: Row) =>
-      (r.access === "ativa" || r.access === "tolerancia") &&
-      !r.whatsapp_phone_number_id,
+    test: (r: Row) => paying(r) && !r.whatsapp_phone_number_id,
+  },
+  {
+    id: "sem-instagram",
+    label: "Sem Instagram",
+    test: (r: Row) => paying(r) && !r.instagram,
+  },
+  {
+    id: "sem-agenda",
+    label: "Sem agenda",
+    test: (r: Row) => paying(r) && !(r.agenda && r.agendaEnabled),
   },
   {
     id: "pausadas",
@@ -92,6 +102,7 @@ export function ClinicsTable({ rows }: { rows: Row[] }) {
           r.owner_phone,
           r.whatsapp_display_phone,
           r.whatsapp_phone_number_id,
+          r.instagram,
           r.plan_name,
         ]
           .filter(Boolean)
@@ -164,7 +175,7 @@ export function ClinicsTable({ rows }: { rows: Row[] }) {
                 <th className="px-5 py-3 font-medium">Clínica</th>
                 <th className="px-3 py-3 font-medium">Assinatura</th>
                 <th className="px-3 py-3 font-medium">Uso do ciclo</th>
-                <th className="px-3 py-3 font-medium">WhatsApp</th>
+                <th className="px-3 py-3 font-medium">Canais e agenda</th>
                 <th className="px-3 py-3 font-medium">Última conversa</th>
                 <th className="w-8" />
               </tr>
@@ -233,26 +244,36 @@ export function ClinicsTable({ rows }: { rows: Row[] }) {
                         <span className="text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className="px-3 py-3">
-                      {r.whatsapp_phone_number_id ? (
-                        <>
-                          <p>{r.whatsapp_display_phone ?? "Conectado"}</p>
-                          <p
-                            className={cn(
-                              "text-xs",
-                              r.is_active
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-muted-foreground",
-                            )}
-                          >
-                            {r.is_active ? "Assistente ligada" : "Pausada"}
-                          </p>
-                        </>
-                      ) : (
-                        <span className="text-muted-foreground">
-                          Não conectado
-                        </span>
-                      )}
+                    <td className="space-y-0.5 px-3 py-3 text-xs">
+                      <Channel
+                        label="WhatsApp"
+                        value={
+                          r.whatsapp_phone_number_id
+                            ? (r.whatsapp_display_phone ?? "conectado")
+                            : null
+                        }
+                      />
+                      <Channel label="Instagram" value={r.instagram} />
+                      <Channel
+                        label="Agenda"
+                        value={r.agenda}
+                        warn={
+                          r.agenda && !r.agendaEnabled
+                            ? "a assistente não usa"
+                            : undefined
+                        }
+                      />
+                      <p
+                        className={cn(
+                          r.is_active
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {r.is_active
+                          ? "Assistente ligada"
+                          : "Assistente pausada"}
+                      </p>
                     </td>
                     <td className="px-3 py-3 text-muted-foreground">
                       {r.last_message_at ? date(r.last_message_at) : "—"}
@@ -268,5 +289,26 @@ export function ClinicsTable({ rows }: { rows: Row[] }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Uma linha da coluna de canais: o que está conectado, ou "não conectado" em destaque. */
+function Channel({
+  label,
+  value,
+  warn,
+}: {
+  label: string;
+  value: string | null;
+  warn?: string;
+}) {
+  return (
+    <p className={cn(!value && "text-amber-700 dark:text-amber-300")}>
+      <span className="text-muted-foreground">{label}: </span>
+      {value ?? "não conectado"}
+      {warn && (
+        <span className="text-amber-700 dark:text-amber-300"> · {warn}</span>
+      )}
+    </p>
   );
 }

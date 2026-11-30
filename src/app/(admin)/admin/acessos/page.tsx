@@ -11,14 +11,14 @@ import { PageHeader, PanelCard, PanelSkeleton } from "@/components/painel/page";
 import { getAdminContext } from "@/lib/admin/context";
 import { ACCESS_LABELS, accessStatus } from "@/lib/admin/clinics";
 
-export const metadata: Metadata = { title: "Acessos" };
+export const metadata: Metadata = { title: "Cortesias" };
 
 export default function AccessPage() {
   return (
     <>
       <PageHeader
         icon={Gift}
-        title="Acessos"
+        title="Cortesias"
         description="Libere um plano por alguns dias, sem cobrança, para demonstrações e cortesias. O acesso termina sozinho no fim do período; se a clínica assinar antes, os dias que faltavam passam para o plano pago."
       />
       <Suspense fallback={<PanelSkeleton />}>
@@ -90,7 +90,7 @@ async function Grants() {
       >
         <GrantForm clinics={clinics} plans={plans} />
       </PanelCard>
-      <PanelCard title="Acessos liberados">
+      <PanelCard title="Cortesias liberadas">
         <GrantsTable rows={rows} />
       </PanelCard>
     </div>
