@@ -24,7 +24,12 @@ import {
   pickActiveSubscription,
   type SubscriptionRow,
 } from "@/lib/billing/subscription";
-import { formatDateTime, formatPhone, formatPrice } from "@/lib/format";
+import {
+  formatDateTime,
+  formatPhone,
+  formatPhoneIfNumber,
+  formatPrice,
+} from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getTestUsage } from "@/lib/test-usage";
 
@@ -240,8 +245,9 @@ async function Clinic({
             <p className="text-muted-foreground">WhatsApp</p>
             <p className="font-medium">
               {connected
-                ? (clinic.whatsapp_display_phone ??
-                  clinic.whatsapp_phone_number_id)
+                ? clinic.whatsapp_display_phone
+                  ? formatPhoneIfNumber(clinic.whatsapp_display_phone)
+                  : clinic.whatsapp_phone_number_id
                 : "Não conectado"}
             </p>
             <p className="text-muted-foreground">

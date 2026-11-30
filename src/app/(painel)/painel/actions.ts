@@ -1,5 +1,6 @@
 "use server";
 
+import { normalizeTypedPhone } from "@/lib/format";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
 import { z } from "zod";
@@ -464,10 +465,13 @@ export async function saveProfile(input: unknown): Promise<FormResult> {
   const ctx = await getActionContext();
   if ("error" in ctx) return fail(ctx.error);
 
-  const phone = parsed.data.phone.replace(/\D/g, "");
+  // Sempre com o código do país: "(13) 99703-3517" vira "5513997033517"; "+1 ..." fica como veio.
+  const phone = parsed.data.phone.trim()
+    ? normalizeTypedPhone(parsed.data.phone)
+    : null;
   const { error } = await ctx.supabase
     .from("profiles")
-    .update({ full_name: parsed.data.fullName, phone: phone || null })
+    .update({ full_name: parsed.data.fullName, phone })
     .eq("id", ctx.user.id);
   if (error) return saveError("perfil", error.message);
   refresh();

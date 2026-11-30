@@ -1,6 +1,6 @@
 "use client";
 
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
 
@@ -10,6 +10,7 @@ import {
   saveProfile,
 } from "@/app/(painel)/painel/actions";
 import { Field, PasswordStrength } from "@/components/auth/field";
+import { PhoneField } from "@/components/auth/phone-field";
 import {
   resetPasswordSchema,
   type ResetPasswordInput,
@@ -50,13 +51,19 @@ export function ProfileForm({
           error={errors.fullName?.message}
           {...form.register("fullName")}
         />
-        <Field
-          label="WhatsApp"
-          type="tel"
-          autoComplete="tel"
-          placeholder="(11) 91234-5678"
-          error={errors.phone?.message}
-          {...form.register("phone")}
+        <Controller
+          control={form.control}
+          name="phone"
+          render={({ field }) => (
+            <PhoneField
+              label="WhatsApp"
+              placeholder="(11) 91234-5678"
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              error={errors.phone?.message}
+            />
+          )}
         />
       </div>
       <Field
