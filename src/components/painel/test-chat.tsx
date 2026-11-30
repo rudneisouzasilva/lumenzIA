@@ -78,12 +78,16 @@ export function TestChat({
   assistantName,
   clinicName,
   agendaConnected,
+  initialUsage,
 }: {
   assistantName: string;
   clinicName: string;
   agendaConnected: boolean;
+  /** Mensagens de teste usadas neste mês e o limite da clínica. */
+  initialUsage: { used: number; limit: number };
 }) {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
+  const [usage, setUsage] = useState(initialUsage);
   const [input, setInput] = useState("");
   const [pending, startTransition] = useTransition();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -140,12 +144,14 @@ export function TestChat({
         },
       ]);
       inputRef.current?.focus();
+      setUsage({ used: result.testsUsed, limit: result.testsLimit });
       // Avisa quando o limite de testes do mês estiver acabando (sem repetir a cada mensagem).
-      if ([20, 10, 5, 1, 0].includes(result.testsLeft)) {
+      const left = result.testsLimit - result.testsUsed;
+      if ([20, 10, 5, 1, 0].includes(left)) {
         toast.info(
-          result.testsLeft === 0
+          left === 0
             ? "Esta foi a última mensagem de teste do mês. O limite volta no dia 1º."
-            : `Restam ${result.testsLeft} mensagens de teste neste mês.`,
+            : `Restam ${left} mensagens de teste neste mês.`,
         );
       }
     });
@@ -319,6 +325,7 @@ export function TestChat({
       </div>
 
       <div className="grid content-start gap-6">
+        <TestUsage used={usage.used} limit={usage.limit} />
         <PanelCard title="Como funciona">
           <ul className="space-y-3 text-sm text-muted-foreground">
             <li>
@@ -378,5 +385,54 @@ function ToolCalls({ calls }: { calls: Reply["toolCalls"] }) {
         );
       })}
     </div>
+  );
+}
+
+/** Contador das mensagens de teste do mês, sempre visível ao lado da conversa. */
+function TestUsage({ used, limit }: { used: number; limit: number }) {
+  const shown = Math.min(used, limit);
+  const left = Math.max(limit - used, 0);
+  const pct = limit > 0 ? Math.round((shown / limit) * 100) : 100;
+  return (
+    <PanelCard title="Mensagens de teste">
+      {limit === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          O Testar assistente está pausado para a sua clínica. Fale com a equipe
+          LumenzIA.
+        </p>
+      ) : (
+        <div className="space-y-2 text-sm">
+          <p>
+            <span className="font-semibold tabular-nums">{shown}</span> de{" "}
+            <span className="tabular-nums">{limit}</span> usadas este mês
+          </p>
+          <div
+            role="progressbar"
+            aria-label="Mensagens de teste usadas este mês"
+            aria-valuemin={0}
+            aria-valuemax={limit}
+            aria-valuenow={shown}
+            className="h-2 overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className={cn(
+                "h-full rounded-full transition-[width]",
+                left === 0
+                  ? "bg-destructive"
+                  : pct >= 90
+                    ? "bg-amber-500"
+                    : "bg-primary",
+              )}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {left === 0
+              ? "Acabaram as deste mês. Voltam no dia 1º."
+              : `Restam ${left}. O contador zera no dia 1º. Os testes não gastam a cota do plano.`}
+          </p>
+        </div>
+      )}
+    </PanelCard>
   );
 }

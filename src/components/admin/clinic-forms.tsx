@@ -23,6 +23,7 @@ import {
   saveClinicTemplates,
   saveClinicWhatsapp,
   setClinicAssistant,
+  setClinicTestLimit,
 } from "@/app/(admin)/admin/actions";
 import { Field } from "@/components/auth/field";
 import {
@@ -525,6 +526,62 @@ export function AdminAssistantToggle({
         })
       }
     />
+  );
+}
+
+/** Limite mensal do Testar assistente da clínica, com o uso do mês ao lado. */
+export function AdminTestLimit({
+  clinicId,
+  limit,
+  used,
+}: {
+  clinicId: string;
+  limit: number;
+  used: number;
+}) {
+  const [value, setValue] = useState(String(limit));
+  const [pending, startTransition] = useTransition();
+  const changed = value.trim() !== String(limit);
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        startTransition(async () => {
+          const result = await setClinicTestLimit(clinicId, value.trim());
+          if (!result.ok) toast.error(result.error);
+          else toast.success("Limite de testes salvo.");
+        });
+      }}
+    >
+      <label htmlFor="test-limit" className="text-muted-foreground">
+        Mensagens de teste por mês
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          id="test-limit"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={100000}
+          step={1}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="w-28"
+        />
+        <Button type="submit" size="sm" disabled={pending || !changed}>
+          {pending && <Loader2 className="animate-spin" />}
+          Salvar
+        </Button>
+        <span className="text-muted-foreground">
+          {used} usadas neste mês
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Vale para o Testar assistente do painel. O padrão é 200, 0 pausa o
+        Testar e o contador zera no dia 1º.
+      </p>
+    </form>
   );
 }
 

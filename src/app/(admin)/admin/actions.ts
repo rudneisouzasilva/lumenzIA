@@ -355,6 +355,42 @@ export async function setClinicAssistant(
   return { ok: true };
 }
 
+const testLimitSchema = z.coerce.number().int().min(0).max(100000);
+
+/** Limite mensal de mensagens do Testar assistente desta clínica (0 pausa o Testar). */
+export async function setClinicTestLimit(
+  clinicId: unknown,
+  limit: unknown,
+): Promise<FormResult> {
+  const ctx = await start(clinicId);
+  if ("error" in ctx) return fail(ctx.error);
+  const parsed = testLimitSchema.safeParse(limit);
+  if (!parsed.success) {
+    return fail("Use um número inteiro entre 0 e 100.000.");
+  }
+  const { data: before, error: readError } = await ctx.admin
+    .from("clinics")
+    .select("test_monthly_limit")
+    .eq("id", ctx.clinicId)
+    .single();
+  if (readError) return saveError("limite de testes", readError.message);
+  if (before.test_monthly_limit === parsed.data) return { ok: true };
+  const { error } = await ctx.admin
+    .from("clinics")
+    .update({ test_monthly_limit: parsed.data })
+    .eq("id", ctx.clinicId);
+  if (error) return saveError("limite de testes", error.message);
+  await audit(
+    ctx.admin,
+    ctx.userId,
+    ctx.clinicId,
+    "testar.limite",
+    `Mensagens de teste por mês: ${before.test_monthly_limit} → ${parsed.data}`,
+  );
+  refresh();
+  return { ok: true };
+}
+
 export async function adminDisconnectWhatsapp(
   clinicId: unknown,
 ): Promise<FormResult> {

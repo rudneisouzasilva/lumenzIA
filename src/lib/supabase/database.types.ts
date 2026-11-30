@@ -554,6 +554,7 @@ export type Database = {
           staff_alert_template_name: string | null;
           staff_last_inbound: Json;
           staff_phone_numbers: string[];
+          test_monthly_limit: number;
           template_language: string;
           tone: string;
           updated_at: string;
@@ -602,6 +603,7 @@ export type Database = {
           staff_alert_template_name?: string | null;
           staff_last_inbound?: Json;
           staff_phone_numbers?: string[];
+          test_monthly_limit?: number;
           template_language?: string;
           tone?: string;
           updated_at?: string;
@@ -649,6 +651,7 @@ export type Database = {
           staff_alert_template_name?: string | null;
           staff_last_inbound?: Json;
           staff_phone_numbers?: string[];
+          test_monthly_limit?: number;
           template_language?: string;
           tone?: string;
           updated_at?: string;
