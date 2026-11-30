@@ -21,11 +21,36 @@ async function myAreas(supabase: Supabase): Promise<string[]> {
   return data ?? [];
 }
 
+/**
+ * A sessão passou pela verificação em duas etapas (código do app autenticador)? Sem ela, o banco
+ * não libera nada do /admin (migração 0047); aqui a pessoa é levada para a tela do código.
+ */
+async function hasSecondFactor(supabase: Supabase) {
+  const { data, error } =
+    await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (error) {
+    console.error("[admin] 2FA:", error.message);
+    return false;
+  }
+  return data.currentLevel === "aal2";
+}
+
+/** Tela do código, voltando depois para onde a pessoa ia. */
+export const SECOND_FACTOR_PATH = "/verificacao";
+
 /** Memorizado por requisição: o menu e a página perguntam uma vez só. */
 const getAdminSession = cache(async () => {
   const { supabase, user } = await requireUser("/admin");
-  const areas = await myAreas(supabase);
-  return { supabase, user, areas };
+  const [areas, mfa] = await Promise.all([
+    myAreas(supabase),
+    hasSecondFactor(supabase),
+  ]);
+  return {
+    supabase,
+    user,
+    areas: mfa ? areas : [],
+    needsMfa: !mfa && areas.length > 0,
+  };
 });
 
 /**
@@ -34,7 +59,8 @@ const getAdminSession = cache(async () => {
  * aba que pode abrir. Lê cookies, então quem chama fica dentro de um <Suspense>.
  */
 export async function getAdminContext(area: AdminSection) {
-  const { supabase, user, areas } = await getAdminSession();
+  const { supabase, user, areas, needsMfa } = await getAdminSession();
+  if (needsMfa) redirect(`${SECOND_FACTOR_PATH}?next=/admin`);
   if (!areas.length) notFound();
   if (!areas.includes(area)) redirect(firstAllowedHref(areas) ?? "/painel");
   return { supabase, user, areas };
@@ -54,8 +80,15 @@ export async function getAdminActionContext(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Sua sessão expirou. Entre de novo." };
-  const areas = await myAreas(supabase);
+  const [areas, mfa] = await Promise.all([
+    myAreas(supabase),
+    hasSecondFactor(supabase),
+  ]);
   if (!areas.length) return { error: "Acesso restrito à equipe LumenzIA." };
+  if (!mfa)
+    return {
+      error: "Confirme o código do app autenticador para usar o admin.",
+    };
   if (!areas.includes(area))
     return { error: "Você não tem acesso a esta parte do admin." };
   return { supabase, user };
