@@ -5,6 +5,7 @@ import { Check, FlaskConical, Loader2, Lock } from "lucide-react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 
+import { WhatsappFeesNote } from "@/components/site/whatsapp-fees";
 import { Button } from "@/components/ui/button";
 import type { Plan } from "@/lib/data/plans";
 import { formatPrice } from "@/lib/format";
@@ -154,6 +155,7 @@ export function PlanPicker({
             : "Escolha um plano"}
         </Button>
       </div>
+      <WhatsappFeesNote />
       {cardPublicKey && plan && (
         <CardCheckout
           open={cardOpen}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Reveal } from "@/components/site/reveal";
 import { aiProviderLabel } from "@/lib/ai/provider";
 import { SectionHeading } from "@/components/site/section-heading";
+import { WHATSAPP_FEES } from "@/components/site/whatsapp-fees";
 import {
   Accordion,
   AccordionContent,
@@ -26,6 +27,10 @@ const faqs: { q: string; a: React.ReactNode }[] = [
   {
     q: "Como funciona o pagamento?",
     a: "Online, pelo Mercado Pago, com renovação automática todo mês. O painel é liberado assim que o pagamento é confirmado.",
+  },
+  {
+    q: "Tem algum custo além do plano?",
+    a: `Só as tarifas do WhatsApp, que a Meta cobra direto da clínica. As primeiras ${WHATSAPP_FEES.freeMonthly} respostas do mês são grátis; depois, cerca de ${WHATSAPP_FEES.service} por mensagem, e cerca de ${WHATSAPP_FEES.marketing} nas mensagens de relacionamento (retomada e aniversário), que você pode desligar. Numa clínica de porte médio, costuma dar ${WHATSAPP_FEES.typicalMonthly} por mês. Instagram e Google Agenda não têm custo.`,
   },
   {
     q: "Posso cancelar quando quiser?",
