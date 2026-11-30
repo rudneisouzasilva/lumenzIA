@@ -234,6 +234,44 @@ const LIST_CONFIG: Record<ListKind, ListConfig> = {
       "Quem atende na clínica. A assistente pergunta com quem o paciente prefere e passa o nome para a agenda.",
     title: (i) => String(i.name),
   },
+  clinic_links: {
+    addLabel: "Adicionar link",
+    fields: [
+      {
+        name: "name",
+        label: "Nome",
+        type: "text",
+        placeholder: "Ex.: Reels do antes e depois de botox",
+      },
+      {
+        name: "url",
+        label: "Link",
+        type: "text",
+        maxLength: 500,
+        placeholder: "https://www.instagram.com/reel/...",
+        hint: "Copie o link no aplicativo (Compartilhar > Copiar link) e cole aqui.",
+      },
+      {
+        name: "description",
+        label: "Quando a assistente deve enviar (opcional)",
+        type: "textarea",
+        maxLength: 500,
+        placeholder:
+          "Ex.: Quando perguntarem como fica o resultado do botox ou pedirem para ver um vídeo.",
+      },
+    ],
+    defaults: { name: "", url: "", description: "" },
+    empty:
+      "Links que a assistente pode mandar na conversa: um reels, um vídeo do YouTube, o site, o cardápio de procedimentos... Ela só envia links desta lista, nunca inventa um.",
+    title: (i) => String(i.name),
+    subtitle: (i) =>
+      [String(i.url), String(i.description ?? "")].filter(Boolean).join(" · "),
+    suggestions: [
+      { name: "Reels de antes e depois" },
+      { name: "Site da clínica" },
+      { name: "Localização no Google Maps" },
+    ],
+  },
 };
 
 function formatDuration(minutes: number) {
@@ -248,12 +286,15 @@ function formatDuration(minutes: number) {
 export function ListEditor({
   kind,
   initialItems,
+  limit: clinicLimit,
 }: {
   kind: ListKind;
   initialItems: ListItem[];
+  /** Limite desta clínica, quando a lista tem um (links). */
+  limit?: number;
 }) {
   const config = LIST_CONFIG[kind];
-  const limit = LIST_LIMITS[kind];
+  const limit = Math.min(clinicLimit ?? Infinity, LIST_LIMITS[kind]);
   const [items, setItems] = useState(initialItems);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Values>(config.defaults);
@@ -320,7 +361,7 @@ export function ListEditor({
           <p className="mt-4 max-w-md text-sm text-muted-foreground">
             {config.empty}
           </p>
-          <Button className="mt-6" onClick={() => startNew()}>
+          <Button className="mt-6" onClick={() => startNew()} disabled={full}>
             <Plus />
             {config.addLabel}
           </Button>

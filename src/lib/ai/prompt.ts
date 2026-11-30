@@ -24,6 +24,8 @@ export type AssistantContext = {
     evaluation_validity_days: number | null;
     /** Os dados pedidos no agendamento (veja lib/booking-fields). */
     booking_fields: unknown;
+    /** Link de avaliação no Google (cadastrado em Avisos); "" quando não tem. */
+    google_review_url?: string;
   };
   faqs: { question: string; answer: string }[];
   questions: { question: string }[];
@@ -33,7 +35,11 @@ export type AssistantContext = {
     description: string;
     /** Fotos com o mesmo álbum vão juntas (veja albumOf). */
     album?: string;
+    /** "foto" (padrão) ou "video". Vídeo nunca entra em álbum. */
+    kind?: string;
   }[];
+  /** Links que a clínica cadastrou para a assistente mandar (reels, site, YouTube...). */
+  links?: { name: string; url: string; description: string }[];
   services: {
     name: string;
     duration_minutes: number;
@@ -165,14 +171,25 @@ export function albumOf(
   images: AssistantContext["images"],
 ) {
   const album = image.album?.trim().toLowerCase();
-  if (!album) return [image];
+  if (!album || isVideo(image)) return [image];
   return [
     image,
     ...images.filter(
       (other) =>
-        other.id !== image.id && other.album?.trim().toLowerCase() === album,
+        other.id !== image.id &&
+        !isVideo(other) &&
+        other.album?.trim().toLowerCase() === album,
     ),
   ].slice(0, MAX_ALBUM_PHOTOS);
+}
+
+const isVideo = (image: { kind?: string }) => image.kind === "video";
+
+/** Os vídeos da lista, com o número que a IA usa no marcador [[VIDEO:N]]. */
+function videoEntries(images: AssistantContext["images"]) {
+  return images
+    .map((img, index) => ({ img, index }))
+    .filter(({ img }) => isVideo(img));
 }
 
 /**
@@ -187,6 +204,7 @@ function photoEntries(images: AssistantContext["images"]) {
     members: AssistantContext["images"];
   }[] = [];
   images.forEach((img, index) => {
+    if (isVideo(img)) return;
     const album = img.album?.trim();
     if (!album) {
       entries.push({ index, label: img.description, members: [img] });
@@ -259,6 +277,98 @@ function isoWeekday(date: Date) {
     weekday: "short",
   }).format(date);
   return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(name) + 1;
+}
+
+/** Os links que a IA vê: os cadastrados em Links e o de avaliação no Google. */
+function linkEntries(ctx: AssistantContext) {
+  const entries = (ctx.links ?? []).map((l) => {
+    const when = l.description.trim();
+    return `${l.name.trim()}${when ? ` (enviar: ${when})` : ""}: ${l.url.trim()}`;
+  });
+  const review = ctx.clinic.google_review_url?.trim();
+  if (review) {
+    entries.push(
+      `Avaliação da clínica no Google (enviar quando a pessoa quiser avaliar ou elogiar a clínica, ou perguntar onde deixar uma avaliação): ${review}`,
+    );
+  }
+  return entries;
+}
+
+const URL_PATTERN = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
+
+/** Tira pontuação colada no fim ("...reel/abc." ou "(https://x.com)"). */
+function trimUrl(url: string) {
+  let out = url.replace(/[.,;:!?…]+$/, "");
+  // Parêntese/colchete de fechamento só sai se não tiver o de abertura dentro do link.
+  while (/[)\]}]$/.test(out)) {
+    const close = out.at(-1)!;
+    const open = close === ")" ? "(" : close === "]" ? "[" : "{";
+    if (out.split(open).length >= out.split(close).length) break;
+    out = out.slice(0, -1).replace(/[.,;:!?…]+$/, "");
+  }
+  return out;
+}
+
+const normalizeUrl = (url: string) =>
+  url
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/\/+$/, "");
+const withoutQuery = (url: string) =>
+  normalizeUrl(url)
+    .replace(/[?#].*$/, "")
+    .replace(/\/+$/, "");
+
+/**
+ * Os links que a assistente pode escrever: os cadastrados em Links, o de avaliação no Google e
+ * qualquer link que a própria clínica escreveu nas informações, regras, perguntas frequentes e
+ * descrições das fotos.
+ */
+export function allowedUrls(ctx: AssistantContext) {
+  const text = [
+    ctx.clinic.business_info,
+    ctx.clinic.behavior_rules,
+    ...ctx.faqs.map((f) => f.answer),
+    ...ctx.faqs.map((f) => f.question),
+    ...ctx.images.map((i) => i.description),
+    ...(ctx.links ?? []).map((l) => l.description),
+  ].join("\n");
+  const found = [...text.matchAll(URL_PATTERN)].map((m) => trimUrl(m[0]));
+  return [
+    ...(ctx.links ?? []).map((l) => l.url.trim()),
+    ctx.clinic.google_review_url?.trim() ?? "",
+    ...found,
+  ].filter(Boolean);
+}
+
+/**
+ * Trava contra link inventado: todo link da resposta precisa ser um dos permitidos. Se a IA
+ * mudou só o fim (tirou o "?igsh=..." de um reels, por exemplo), volta o link cadastrado; se é um
+ * link que a clínica nunca informou, ele sai da resposta.
+ */
+export function keepOnlyAllowedLinks(text: string, allowed: string[]) {
+  const removed: string[] = [];
+  const out = text.replace(URL_PATTERN, (match) => {
+    const url = trimUrl(match);
+    const tail = match.slice(url.length);
+    const exact = allowed.find((a) => normalizeUrl(a) === normalizeUrl(url));
+    if (exact) return url + tail;
+    const near = allowed.find((a) => withoutQuery(a) === withoutQuery(url));
+    if (near) return near + tail;
+    removed.push(url);
+    return tail;
+  });
+  if (!removed.length) return { text: out, removed };
+  return {
+    text: out
+      .replace(/[ \t]*[(\[]\s*[)\]]/g, "") // "( )" que sobrou em volta do link
+      .replace(/:[ \t]*(?=\n|$)/g, ".") // "Segue o link:" sem o link
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/[ \t]{2,}/g, " ")
+      .trim(),
+    removed,
+  };
 }
 
 /**
@@ -418,7 +528,8 @@ export function buildSystemPrompt(
     );
   }
 
-  if (images.length) {
+  const photos = photoEntries(images);
+  if (photos.length) {
     parts.push(
       "FOTOS DISPONÍVEIS: a clínica já cadastrou e autorizou estas fotos especificamente para você enviar durante o " +
         "atendimento (inclusive fotos de antes/depois de procedimentos, já com autorização de uso dada pela própria clínica; " +
@@ -430,9 +541,33 @@ export function buildSystemPrompt(
         'REGRA RÍGIDA: se o seu texto disser algo como "vou te mandar", "aqui está", "veja esta foto" ou qualquer frase que dê a entender que uma foto foi anexada, ' +
         "você É OBRIGADA a incluir o marcador [[FOTO:N]] correspondente nessa mesma resposta; nunca diga que está enviando uma foto sem incluir o marcador. " +
         "Se não houver uma foto desta lista que combine de verdade com o pedido, NÃO diga que vai mandar foto nenhuma; só explique em texto.\n" +
-        photoEntries(images)
+        photos
           .map(({ index, label }) => `- FOTO ${index + 1}: ${label}`)
           .join("\n"),
+    );
+  }
+
+  const videos = videoEntries(images);
+  if (videos.length) {
+    parts.push(
+      "VÍDEOS DISPONÍVEIS: a clínica cadastrou e autorizou estes vídeos para você enviar durante o atendimento (material de divulgação da própria clínica). " +
+        "Para enviar, escreva [[VIDEO:N]] (N é o número do vídeo) sozinho em uma linha ao final da resposta, EXATAMENTE nesse formato, " +
+        "somente quando a descrição combinar com o que a pessoa pediu ou com o assunto. Cada resposta leva no máximo UM marcador de foto ou de vídeo. " +
+        'Se o seu texto disser que está mandando um vídeo ("veja este vídeo", "segue o vídeo"), inclua o marcador [[VIDEO:N]] na mesma resposta. ' +
+        "Se nenhum vídeo da lista combinar com o pedido, não diga que vai mandar vídeo.\n" +
+        videos
+          .map(({ img, index }) => `- VÍDEO ${index + 1}: ${img.description}`)
+          .join("\n"),
+    );
+  }
+
+  const links = linkEntries(ctx);
+  if (links.length) {
+    parts.push(
+      "LINKS QUE VOCÊ PODE ENVIAR: para mandar um link, escreva-o no texto da resposta EXATAMENTE como está abaixo, completo, copiando caractere por caractere (sem encurtar, sem trocar nada e sem colocar entre parênteses ou colchetes). " +
+        "Mande um link só quando combinar com o que a pessoa pediu ou com o assunto, no máximo um link por resposta, e diga em poucas palavras o que é. " +
+        "Nunca escreva um link que não esteja nesta lista nem nas informações da clínica: links inventados são apagados antes de chegar à pessoa.\n" +
+        links.map((l) => `- ${l}`).join("\n"),
     );
   }
 
@@ -482,13 +617,20 @@ export function buildSystemPrompt(
 
   if (images.length) {
     // Um álbum conta como enviado se qualquer foto dele já foi.
-    const sent = photoEntries(images)
-      .filter(({ members }) => members.some((m) => sentImageIds.includes(m.id)))
-      .map(({ index }) => `FOTO ${index + 1}`);
+    const sent = [
+      ...photos
+        .filter(({ members }) =>
+          members.some((m) => sentImageIds.includes(m.id)),
+        )
+        .map(({ index }) => `FOTO ${index + 1}`),
+      ...videos
+        .filter(({ img }) => sentImageIds.includes(img.id))
+        .map(({ index }) => `VÍDEO ${index + 1}`),
+    ];
     if (sent.length) {
       parts.push(
-        "FOTOS JÁ ENVIADAS NESTA CONVERSA (não envie de novo nenhuma destas, mesmo que o assunto volte a aparecer; " +
-          "envie de novo somente se a própria pessoa pedir explicitamente para ver aquela foto outra vez): " +
+        "FOTOS E VÍDEOS JÁ ENVIADOS NESTA CONVERSA (não envie de novo nenhum destes, mesmo que o assunto volte a aparecer; " +
+          "envie de novo somente se a própria pessoa pedir explicitamente para ver aquilo outra vez): " +
           sent.join(", "),
       );
     }
@@ -527,26 +669,44 @@ export function firstReplyOnly(raw: string) {
  */
 const CLOSE_MARKER = /\[\[\s*(?:ENCERRAR|encerrar_atendimento)\s*\]\]/i;
 
-export function parseReply(raw: string, images: AssistantContext["images"]) {
+export function parseReply(
+  raw: string,
+  images: AssistantContext["images"],
+  /** Links que podem ir na resposta (veja allowedUrls). Sem a lista, nenhum link é conferido. */
+  links?: string[],
+) {
   const needsHuman = /\[\[\s*ESCALAR\s*\]\]/i.test(raw);
   raw = firstReplyOnly(raw);
-  const wanted = [...raw.matchAll(/\[\[\s*FOTO\s*:\s*(\d+)\s*\]\]/gi)].map(
-    (m) => Number(m[1]),
-  );
-  // Uma foto por resposta; se ela for de um álbum, vão todas as fotos do álbum.
-  const first = wanted.map((n) => images[n - 1]).find(Boolean);
+  // Uma foto ou um vídeo por resposta (o primeiro marcador que valer); se a foto for de um
+  // álbum, vão todas as fotos do álbum. FOTO só aceita foto, VIDEO só aceita vídeo.
+  const first = [...raw.matchAll(/\[\[\s*(FOTO|V[IÍ]DEO)\s*:\s*(\d+)\s*\]\]/gi)]
+    .map((m) => {
+      const image = images[Number(m[2]) - 1];
+      const wantsVideo = !/^foto$/i.test(m[1]);
+      return image && isVideo(image) === wantsVideo ? image : undefined;
+    })
+    .find(Boolean);
   const chosen = first ? albumOf(first, images) : [];
   // Só nos comentários do Instagram: não vale a pena responder no privado.
   const ignore = /\[\[\s*IGNORAR\s*\]\]/i.test(raw);
   // Encerramento combinado (veja lib/ai/closing). Aceita também o nome antigo da ferramenta.
   const close = CLOSE_MARKER.test(raw);
-  const text = raw
-    .replace(/\[\[\s*FOTO\s*:\s*\d*\s*\]?\]?/gi, "") // tira o marcador mesmo se vier pela metade
+  let text = raw
+    .replace(/\[\[\s*(?:FOTO|V[IÍ]DEO)\s*:\s*\d*\s*\]?\]?/gi, "") // tira o marcador mesmo se vier pela metade
     .replace(/\[\[\s*ESCALAR\s*\]\]/gi, "")
     .replace(/\[\[\s*IGNORAR\s*\]\]/gi, "")
     .replace(new RegExp(CLOSE_MARKER.source, "gi"), "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+  if (links) {
+    const checked = keepOnlyAllowedLinks(text, links);
+    if (checked.removed.length) {
+      console.warn(
+        `[ia] link fora da lista apagado: ${checked.removed.join(" ")}`,
+      );
+    }
+    text = checked.text;
+  }
   return {
     text: text || "Certo! Posso te ajudar com mais alguma informação?",
     images: chosen,

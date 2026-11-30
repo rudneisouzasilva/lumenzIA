@@ -429,7 +429,12 @@ export const TOUR_SLIDES: Slide[] = [
         clinic={c.clinic}
       >
         <Tabs
-          items={["Perguntas frequentes", "Fotos", "Exemplos de conversa"]}
+          items={[
+            "Perguntas frequentes",
+            "Fotos e vídeos",
+            "Links",
+            "Exemplos de conversa",
+          ]}
         />
         <div className="grid gap-2 sm:grid-cols-2">
           <Card title="Identidade">

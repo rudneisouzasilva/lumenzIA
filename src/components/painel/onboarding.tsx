@@ -253,7 +253,7 @@ function Done() {
       label: "Procedimentos",
       icon: Stethoscope,
     },
-    { href: "/painel/fotos", label: "Fotos", icon: Images },
+    { href: "/painel/fotos", label: "Fotos e vídeos", icon: Images },
     {
       href: "/painel/faqs",
       label: "Mais perguntas",

@@ -51,13 +51,19 @@ export function sendText(sender: Sender, to: string, text: string) {
   return send(sender, {
     to,
     type: "text",
-    text: { body: text.slice(0, 4000), preview_url: false },
+    // Com link na mensagem, o WhatsApp mostra a prévia (miniatura e título da página).
+    text: { body: text.slice(0, 4000), preview_url: /https?:\/\//i.test(text) },
   });
 }
 
 /** A foto precisa estar num endereço público: o WhatsApp baixa pelo link. */
 export function sendImage(sender: Sender, to: string, link: string) {
   return send(sender, { to, type: "image", image: { link } });
+}
+
+/** Vídeo MP4 de até 16 MB, também num endereço público. */
+export function sendVideo(sender: Sender, to: string, link: string) {
+  return send(sender, { to, type: "video", video: { link } });
 }
 
 /**

@@ -124,6 +124,7 @@ export async function sendStaffReply(
           .select("id, storage_path")
           .eq("id", imageId)
           .eq("clinic_id", ctx.clinic.id)
+          .eq("kind", "foto")
           .maybeSingle()
       : Promise.resolve({ data: null }),
   ]);

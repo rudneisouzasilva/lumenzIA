@@ -15,6 +15,7 @@ import {
   Images,
   KanbanSquare,
   LayoutDashboard,
+  Link2,
   ListChecks,
   MessageCircleQuestion,
   MessageSquareText,
@@ -90,9 +91,15 @@ export const PAGE_TABS = {
     },
     {
       href: "/painel/fotos",
-      label: "Fotos",
+      label: "Fotos e vídeos",
       icon: Images,
-      keywords: "imagens antes depois",
+      keywords: "imagens antes depois vídeos videos mp4",
+    },
+    {
+      href: "/painel/links",
+      label: "Links",
+      icon: Link2,
+      keywords: "reels instagram youtube site endereço avaliação google link",
     },
     {
       href: "/painel/conversas-anteriores",

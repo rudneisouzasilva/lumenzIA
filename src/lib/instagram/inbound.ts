@@ -30,6 +30,7 @@ import { accountByIgUserId, getInstagramSender } from "./account";
 import {
   fetchProfile,
   sendInstagramImage,
+  sendInstagramVideo,
   sendInstagramText,
   sendPrivateReply,
   type InstagramSender,
@@ -486,7 +487,7 @@ async function reply(
   message: {
     text: string;
     /** Uma foto, ou todas as de um álbum. */
-    images?: { id: string; storage_path: string }[];
+    images?: { id: string; storage_path: string; kind?: string }[];
     commentId?: string | null;
   },
 ) {
@@ -500,12 +501,10 @@ async function reply(
   let sentImageId: string | null = null;
   for (const image of message.images ?? []) {
     try {
+      const send =
+        image.kind === "video" ? sendInstagramVideo : sendInstagramImage;
       lastId =
-        (await sendInstagramImage(
-          sender,
-          to,
-          publicImageUrl(image.storage_path),
-        )) ?? lastId;
+        (await send(sender, to, publicImageUrl(image.storage_path))) ?? lastId;
       sentImageId = image.id;
     } catch (e) {
       console.error("[instagram] envio da foto:", (e as Error).message);

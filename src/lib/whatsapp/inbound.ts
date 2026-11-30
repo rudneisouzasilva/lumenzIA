@@ -18,7 +18,7 @@ import { alertAdmins } from "@/lib/alerts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 
-import { sendImage, sendText, type Sender } from "./client";
+import { sendImage, sendText, sendVideo, type Sender } from "./client";
 import {
   handleContactsSync,
   handleHistory,
@@ -582,10 +582,12 @@ async function processMessage(
   let sentImageId: string | null = null;
   for (const image of reply.images) {
     try {
-      await sendImage(sender, from, publicImageUrl(image.storage_path));
+      const url = publicImageUrl(image.storage_path);
+      if (image.kind === "video") await sendVideo(sender, from, url);
+      else await sendImage(sender, from, url);
       sentImageId = image.id;
     } catch (e) {
-      console.error("[whatsapp] envio da foto:", (e as Error).message);
+      console.error("[whatsapp] envio da foto/vídeo:", (e as Error).message);
     }
   }
 

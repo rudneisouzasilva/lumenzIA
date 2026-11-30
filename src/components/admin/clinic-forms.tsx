@@ -23,6 +23,7 @@ import {
   saveClinicTemplates,
   saveClinicWhatsapp,
   setClinicAssistant,
+  setClinicMediaLimits,
   setClinicTestLimit,
 } from "@/app/(admin)/admin/actions";
 import { Field } from "@/components/auth/field";
@@ -578,6 +579,84 @@ export function AdminTestLimit({
       <p className="text-xs text-muted-foreground">
         Vale para o Testar assistente do painel. O padrão é 200, 0 pausa o
         Testar e o contador zera no dia 1º.
+      </p>
+    </form>
+  );
+}
+
+/** Quantas fotos, vídeos e links a clínica pode cadastrar, com o que já está cadastrado. */
+export function AdminMediaLimits({
+  clinicId,
+  limits,
+  used,
+}: {
+  clinicId: string;
+  limits: { photo_limit: number; video_limit: number; link_limit: number };
+  used: { photo: number; video: number; link: number };
+}) {
+  const initial = {
+    photo_limit: String(limits.photo_limit),
+    video_limit: String(limits.video_limit),
+    link_limit: String(limits.link_limit),
+  };
+  const [values, setValues] = useState(initial);
+  const [pending, startTransition] = useTransition();
+  const changed = (Object.keys(initial) as (keyof typeof initial)[]).some(
+    (k) => values[k].trim() !== initial[k],
+  );
+  const fields = [
+    { key: "photo_limit", label: "Fotos", used: used.photo, max: 500 },
+    { key: "video_limit", label: "Vídeos", used: used.video, max: 100 },
+    { key: "link_limit", label: "Links", used: used.link, max: 200 },
+  ] as const;
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        startTransition(async () => {
+          const result = await setClinicMediaLimits(clinicId, values);
+          if (!result.ok) toast.error(result.error);
+          else toast.success("Limites salvos.");
+        });
+      }}
+    >
+      <p className="text-muted-foreground">
+        O que a clínica pode cadastrar para a assistente enviar
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {fields.map((f) => (
+          <div key={f.key} className="grid gap-1">
+            <label htmlFor={`media-${f.key}`} className="text-xs font-medium">
+              {f.label}
+            </label>
+            <Input
+              id={`media-${f.key}`}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={f.max}
+              step={1}
+              value={values[f.key]}
+              onChange={(e) =>
+                setValues((v) => ({ ...v, [f.key]: e.target.value }))
+              }
+              className="w-24"
+            />
+            <span className="text-xs text-muted-foreground">
+              {f.used} cadastrados
+            </span>
+          </div>
+        ))}
+      </div>
+      <Button type="submit" size="sm" disabled={pending || !changed}>
+        {pending && <Loader2 className="animate-spin" />}
+        Salvar limites
+      </Button>
+      <p className="text-xs text-muted-foreground">
+        Padrão: 40 fotos, 5 vídeos (até 16 MB cada) e 20 links. 0 bloqueia novos
+        cadastros. Baixar o limite não apaga o que a clínica já cadastrou, só
+        impede novos.
       </p>
     </form>
   );

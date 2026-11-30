@@ -17,6 +17,7 @@ import { isSubscriptionActive } from "@/lib/billing/active";
 import { getPaymentMode } from "@/lib/billing/config";
 import { PLANS_CACHE_TAG } from "@/lib/data/plans";
 import { formatPrice } from "@/lib/format";
+import { mediaLimitsSchema } from "@/lib/painel/validation";
 import { cancelPreapproval, getPreapproval } from "@/lib/billing/mercadopago";
 import { IMAGES_BUCKET } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -386,6 +387,48 @@ export async function setClinicTestLimit(
     ctx.clinicId,
     "testar.limite",
     `Mensagens de teste por mês: ${before.test_monthly_limit} → ${parsed.data}`,
+  );
+  refresh();
+  return { ok: true };
+}
+
+/** Quantas fotos, vídeos e links a clínica pode cadastrar (baixar não apaga o que já existe). */
+export async function setClinicMediaLimits(
+  clinicId: unknown,
+  limits: unknown,
+): Promise<FormResult> {
+  const ctx = await start(clinicId);
+  if ("error" in ctx) return fail(ctx.error);
+  const parsed = mediaLimitsSchema.safeParse(limits);
+  if (!parsed.success) {
+    return fail("Use números inteiros: até 500 fotos, 100 vídeos e 200 links.");
+  }
+  const { data: before, error: readError } = await ctx.admin
+    .from("clinics")
+    .select("photo_limit, video_limit, link_limit")
+    .eq("id", ctx.clinicId)
+    .single();
+  if (readError) return saveError("limites de mídia", readError.message);
+  const labels = {
+    photo_limit: "Fotos",
+    video_limit: "Vídeos",
+    link_limit: "Links",
+  } as const;
+  const changes = (Object.keys(labels) as (keyof typeof labels)[])
+    .filter((k) => before[k] !== parsed.data[k])
+    .map((k) => `${labels[k]}: ${before[k]} → ${parsed.data[k]}`);
+  if (!changes.length) return { ok: true };
+  const { error } = await ctx.admin
+    .from("clinics")
+    .update(parsed.data)
+    .eq("id", ctx.clinicId);
+  if (error) return saveError("limites de mídia", error.message);
+  await audit(
+    ctx.admin,
+    ctx.userId,
+    ctx.clinicId,
+    "midia.limites",
+    changes.join(" · "),
   );
   refresh();
   return { ok: true };

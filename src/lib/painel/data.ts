@@ -57,6 +57,7 @@ export async function getInboxData() {
         .from("images")
         .select("id, storage_path, description")
         .eq("clinic_id", clinic.id)
+        .eq("kind", "foto") // a equipe manda só fotos pela conversa
         .order("created_at"),
       supabase
         .from("message_templates")

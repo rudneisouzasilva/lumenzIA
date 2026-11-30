@@ -9,6 +9,7 @@ import { AdminNote } from "@/components/admin/admin-note";
 import { AuditList } from "@/components/admin/audit-list";
 import {
   AdminAssistantToggle,
+  AdminMediaLimits,
   AdminTestLimit,
   AdminDisconnectButton,
   AgendaForm,
@@ -88,6 +89,8 @@ async function Clinic({
     googleRes,
     ceRes,
     testUsage,
+    mediaRes,
+    linksRes,
   ] = await Promise.all([
     supabase.from("clinics").select("*").eq("id", id).maybeSingle(),
     supabase.from("integrations").select("*").eq("clinic_id", id).maybeSingle(),
@@ -134,6 +137,11 @@ async function Clinic({
       .eq("clinic_id", id)
       .maybeSingle(),
     getTestUsage(id).catch(() => null),
+    supabase.from("images").select("kind").eq("clinic_id", id),
+    supabase
+      .from("clinic_links")
+      .select("id", { count: "exact", head: true })
+      .eq("clinic_id", id),
   ]);
   for (const r of [
     clinicRes,
@@ -240,6 +248,20 @@ async function Clinic({
             />
           </div>
         )}
+        <div className="mt-4 border-t pt-4 text-sm">
+          <AdminMediaLimits
+            key={`${clinic.photo_limit}-${clinic.video_limit}-${clinic.link_limit}`}
+            clinicId={clinic.id}
+            limits={clinic}
+            used={{
+              photo: (mediaRes.data ?? []).filter((m) => m.kind !== "video")
+                .length,
+              video: (mediaRes.data ?? []).filter((m) => m.kind === "video")
+                .length,
+              link: linksRes.count ?? 0,
+            }}
+          />
+        </div>
       </PanelCard>
 
       <PanelCard title="Canais, agenda e assistente">
