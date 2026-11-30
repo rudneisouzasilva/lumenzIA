@@ -25,9 +25,10 @@ export default function PrivacyPage() {
 
       <p>
         Esta política explica como a {site.name} (&quot;nós&quot;) trata dados
-        pessoais ao oferecer uma assistente de inteligência artificial para
-        WhatsApp voltada a clínicas de estética, em conformidade com a Lei Geral
-        de Proteção de Dados (Lei nº 13.709/2018, a LGPD).
+        pessoais ao oferecer uma assistente de inteligência artificial que
+        atende os pacientes de clínicas no WhatsApp e no Instagram, em
+        conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018, a
+        LGPD).
       </p>
 
       <h2>1. Quem somos</h2>

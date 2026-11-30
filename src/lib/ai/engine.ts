@@ -516,7 +516,7 @@ export async function classifyConversation({
     : null;
 
   const prompt = [
-    "Você analisa uma conversa encerrada entre uma clínica de estética e um paciente pelo WhatsApp.",
+    "Você analisa uma conversa encerrada entre uma clínica e um paciente por mensagem (WhatsApp ou Instagram).",
     "",
     "Definições de status:",
     '- "concluida": a dúvida foi respondida, um agendamento foi encaminhado ou confirmado, ou a conversa chegou a um fim natural.',

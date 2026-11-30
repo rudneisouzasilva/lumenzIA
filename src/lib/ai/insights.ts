@@ -83,7 +83,7 @@ export async function generateInsights({
   dataset: unknown;
 }): Promise<Insights> {
   const prompt = [
-    `Você é um consultor comercial de clínicas de estética. Analise os dados de atendimento pelo WhatsApp da clínica "${clinicName}" nos últimos 12 meses.`,
+    `Você é um consultor comercial de clínicas. Analise os dados de atendimento por mensagem (WhatsApp e Instagram) da clínica "${clinicName}" nos últimos 12 meses.`,
     "",
     "Como ler os dados:",
     "- totals: o funil do período. new_contacts = pessoas que chamaram pela primeira vez; won = agendaram; lost = perdidas (etapa de perda ou mais de 30 dias sem contato); open = ainda em negociação. by_stage.reached = quantos chegaram a cada etapa. by_reason = motivo da conversa e quantas terminaram em agendamento em até 30 dias. lost_reasons = motivos de perda marcados pela equipe. follow_ups = mensagens de retomada enviadas, respondidas e que viraram agendamento.",

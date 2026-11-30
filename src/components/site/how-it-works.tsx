@@ -15,8 +15,8 @@ const steps = [
     text: "Fotos, perguntas, respostas e conversas antigas. Converse com a assistente no painel antes de ligar.",
   },
   {
-    title: "Conecte o WhatsApp",
-    text: "Nossa equipe liga o número da clínica à API oficial do WhatsApp. Depois é só ativar.",
+    title: "Conecte os canais",
+    text: "Ligue o WhatsApp e o Instagram da clínica pelo painel, com as contas oficiais da Meta. Nossa equipe ajuda se precisar.",
   },
 ];
 
