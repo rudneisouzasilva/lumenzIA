@@ -3,7 +3,8 @@
 // gravar nada no banco de produção.
 //
 // Cria: dona (clínica com plano liberado, 2 procedimentos e 2 conversas), equipe (só Conversas e
-// Funil, na clínica da dona) e admin (sem clínica). Senha de todos: E2E_PASSWORD.
+// Funil, na clínica da dona), admin (sem clínica) e a dona de outra clínica (plano liberado, sem
+// pacientes), para conferir que uma clínica não vê a outra. Senha de todos: E2E_PASSWORD.
 
 import { createClient } from "@supabase/supabase-js";
 
@@ -38,6 +39,7 @@ const must = ({ data, error }) => {
 const owner = await user("dona@teste.local", "Clínica Teste");
 const staff = await user("equipe@teste.local", "Clínica da Equipe");
 const admin = await user("admin@teste.local", "Clínica do Admin");
+const otherOwner = await user("outra@teste.local", "Outra Clínica");
 
 const clinic = must(
   await db
@@ -72,15 +74,24 @@ const plan = must(
   await db.from("plans").select("id").order("id").limit(1).single(),
 ).id;
 const now = Date.now();
+const otherClinic = must(
+  await db
+    .from("clinic_members")
+    .select("clinic_id")
+    .eq("user_id", otherOwner)
+    .single(),
+).clinic_id;
 must(
-  await db.from("subscriptions").insert({
-    clinic_id: clinic,
-    plan_id: plan,
-    status: "authorized",
-    is_grant: true,
-    current_period_start: new Date(now).toISOString(),
-    current_period_end: new Date(now + 30 * 86_400_000).toISOString(),
-  }),
+  await db.from("subscriptions").insert(
+    [clinic, otherClinic].map((clinic_id) => ({
+      clinic_id,
+      plan_id: plan,
+      status: "authorized",
+      is_grant: true,
+      current_period_start: new Date(now).toISOString(),
+      current_period_end: new Date(now + 30 * 86_400_000).toISOString(),
+    })),
+  ),
 );
 
 must(
