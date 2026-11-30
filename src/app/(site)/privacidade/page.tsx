@@ -124,6 +124,14 @@ export default function PrivacyPage() {
           Quem responder SAIR deixa de recebê-las.
         </li>
         <li>
+          Quando a clínica liga essas opções: perguntar, no dia seguinte ao
+          atendimento, uma nota de 1 a 5 (pesquisa de satisfação, que pode levar
+          ao link de avaliação da clínica no Google), e enviar uma mensagem de
+          parabéns no aniversário, usando a data de nascimento informada ao
+          agendar. O parabéns depende da autorização do paciente, que cabe à
+          clínica obter. Quem responder SAIR deixa de receber essas mensagens.
+        </li>
+        <li>
           Gerar indicadores e uma análise mensal para a clínica, com números
           agregados e resumos das conversas, sem nome nem telefone.
         </li>
