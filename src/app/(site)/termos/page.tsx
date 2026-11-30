@@ -114,9 +114,10 @@ export default function TermsPage() {
         </li>
         <li>
           Custos cobrados diretamente por terceiros não estão incluídos no
-          plano, como as tarifas da Meta por conversas iniciadas pela clínica
-          com modelos de mensagem do WhatsApp, que são pagas pela clínica à
-          Meta.
+          plano, como as tarifas da Meta pelas mensagens enviadas pelo WhatsApp
+          da clínica (respostas da assistente além da cota grátis mensal da
+          Meta, lembretes, avisos e mensagens de relacionamento), que são pagas
+          pela clínica diretamente à Meta.
         </li>
       </ul>
 
