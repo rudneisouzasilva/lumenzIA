@@ -16,7 +16,7 @@ export default function PhotosPage() {
       <PageHeader
         icon={Images}
         title="Fotos"
-        description="Antes e depois, ambiente, tabela de valores… A assistente envia no WhatsApp quando fizer sentido na conversa."
+        description="Antes e depois, ambiente, tabela de valores… A assistente envia no WhatsApp e no Instagram quando fizer sentido na conversa."
       />
       <Suspense fallback={<PanelSkeleton />}>
         <Photos />

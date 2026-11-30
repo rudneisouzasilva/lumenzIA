@@ -40,8 +40,10 @@ export function usePanelAccess() {
 
 /** A tela pode aparecer no menu? Telas sem área (Início, Minha conta) aparecem para todos. */
 export function visibleFor(access: Access | null, href: string) {
-  if (!access) return !href.startsWith("/painel/equipe");
-  if (href.startsWith("/painel/equipe") || href === "/assinatura") {
+  const ownerOnly =
+    href.startsWith("/painel/equipe") || href.startsWith("/painel/preencher");
+  if (!access) return !ownerOnly;
+  if (ownerOnly || href === "/assinatura") {
     return access.owner;
   }
   const area: Area | null = areaForPath(href);

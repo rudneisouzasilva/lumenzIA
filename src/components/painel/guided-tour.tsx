@@ -44,12 +44,17 @@ const STEPS: Step[] = [
   {
     target: "assistente",
     title: "Assistente",
-    text: "Aqui você ensina a IA: personalidade, perguntas frequentes, fotos, o que perguntar ao paciente e as retomadas. Em Testar assistente você conversa com ela como se fosse paciente.",
+    text: "Aqui você ensina a IA: personalidade, perguntas frequentes, fotos e o que perguntar ao paciente. Em Testar assistente você conversa com ela como se fosse paciente.",
   },
   {
     target: "clinica",
     title: "Clínica",
-    text: "Procedimentos, profissionais, horários, lembretes de consulta e as mensagens prontas do WhatsApp.",
+    text: "Procedimentos, profissionais e horários de atendimento.",
+  },
+  {
+    target: "automacoes",
+    title: "Automações",
+    text: "O que a LumenzIA manda sozinha: lembretes de consulta, avisos para a equipe, retomadas de quem não agendou e as mensagens prontas do WhatsApp.",
   },
   {
     target: "conexoes",

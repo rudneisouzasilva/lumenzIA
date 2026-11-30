@@ -19,7 +19,7 @@ export default function AttendancePage({
       <PageHeader
         icon={Headset}
         title="Conversas"
-        description="Acompanhe ao vivo o que a assistente está respondendo no WhatsApp. Assuma uma conversa quando quiser e devolva para a IA quando terminar."
+        description="Acompanhe ao vivo o que a assistente está respondendo no WhatsApp e no Instagram. Assuma uma conversa quando quiser e devolva para a IA quando terminar."
       />
       <Suspense
         fallback={
