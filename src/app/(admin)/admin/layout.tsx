@@ -2,7 +2,13 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 
-import { AdminShell, ClinicPanelLink } from "@/components/admin/shell";
+import {
+  AdminNavFor,
+  AdminNavPlaceholder,
+  AdminShell,
+  ClinicPanelLink,
+} from "@/components/admin/shell";
+import { getAdminAreas } from "@/lib/admin/context";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -14,6 +20,12 @@ export const metadata: Metadata = {
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <AdminShell
+      nav={
+        // As abas dependem de quem está logado: entram na hora do pedido.
+        <Suspense fallback={<AdminNavPlaceholder />}>
+          <NavForMe />
+        </Suspense>
+      }
       clinicLink={
         <Suspense fallback={null}>
           <ClinicLinkIfMember />
@@ -23,6 +35,11 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
       {children}
     </AdminShell>
   );
+}
+
+/** Só as abas que a pessoa pode abrir. */
+async function NavForMe() {
+  return <AdminNavFor areas={await getAdminAreas()} />;
 }
 
 /** Só mostra "Painel da clínica" quando o login da equipe também participa de uma clínica. */

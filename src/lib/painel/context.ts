@@ -36,7 +36,7 @@ export const getPanelContext = cache(async () => {
   const found = await getMyClinicWithSubscriptions(supabase, user.id);
   if (!found) {
     // Conta só da equipe LumenzIA (sem clínica): o lugar dela é o painel da equipe.
-    const { data: isAdmin } = await supabase.rpc("is_admin");
+    const { data: isAdmin } = await supabase.rpc("is_lumenzia_team");
     redirect(isAdmin ? "/admin" : "/assinatura");
   }
 

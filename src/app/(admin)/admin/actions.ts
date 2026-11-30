@@ -40,7 +40,7 @@ async function start(
 ): Promise<
   { error: string } | { userId: string; clinicId: string; admin: Admin }
 > {
-  const ctx = await getAdminActionContext();
+  const ctx = await getAdminActionContext("clientes");
   if ("error" in ctx) return { error: ctx.error };
   const id = clinicIdSchema.safeParse(clinicId);
   if (!id.success) return { error: "Clínica inválida." };
@@ -410,7 +410,7 @@ export async function adminDisconnectWhatsapp(
 
 /** Aponta os jobs do pg_cron para NEXT_PUBLIC_APP_URL (ao trocar para o domínio próprio). */
 export async function syncCronAppUrl(): Promise<FormResult> {
-  const ctx = await getAdminActionContext();
+  const ctx = await getAdminActionContext("lancamento");
   if ("error" in ctx) return fail(ctx.error);
   const url = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
   if (!url?.startsWith("https://")) {
@@ -436,7 +436,7 @@ export async function syncCronAppUrl(): Promise<FormResult> {
  * de abrir outro, e o uso do ciclo continua o mesmo.
  */
 export async function grantAccess(input: unknown): Promise<FormResult> {
-  const ctx = await getAdminActionContext();
+  const ctx = await getAdminActionContext("cortesias");
   if ("error" in ctx) return fail(ctx.error);
   const parsed = grantSchema.safeParse(input);
   if (!parsed.success) {
@@ -492,7 +492,7 @@ export async function grantAccess(input: unknown): Promise<FormResult> {
 
 /** Encerra agora um acesso liberado pela equipe. Assinaturas pagas não passam por aqui. */
 export async function endGrant(subscriptionId: unknown): Promise<FormResult> {
-  const ctx = await getAdminActionContext();
+  const ctx = await getAdminActionContext("cortesias");
   if ("error" in ctx) return fail(ctx.error);
   const id = z.uuid().safeParse(subscriptionId);
   if (!id.success) return fail("Acesso inválido.");
@@ -691,7 +691,7 @@ export async function deleteClinic(
  * assinou continua sendo cobrado pelo valor que autorizou no Mercado Pago.
  */
 export async function updatePlan(input: unknown): Promise<FormResult> {
-  const ctx = await getAdminActionContext();
+  const ctx = await getAdminActionContext("planos");
   if ("error" in ctx) return fail(ctx.error);
   const parsed = planSchema.safeParse(input);
   if (!parsed.success) {

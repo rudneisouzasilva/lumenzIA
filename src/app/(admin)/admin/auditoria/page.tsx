@@ -24,7 +24,7 @@ export default function AuditPage() {
 }
 
 async function Audit() {
-  const { supabase } = await getAdminContext();
+  const { supabase } = await getAdminContext("auditoria");
   const { data, error } = await supabase
     .from("admin_audit_log")
     .select(

@@ -39,7 +39,7 @@ export default function AlertsPage() {
 }
 
 async function Alerts() {
-  const { supabase } = await getAdminContext();
+  const { supabase } = await getAdminContext("avisos");
   const weekAgo = new Date(currentTime() - 7 * 86_400_000).toISOString();
   const [recentRes, weekRes] = await Promise.all([
     supabase

@@ -72,7 +72,7 @@ export async function updateSession(request: NextRequest) {
   }
   // Área da equipe LumenzIA: quem não é admin nem vê a moldura (as páginas conferem de novo).
   if (loggedIn && matches(pathname, ["/admin"])) {
-    const { data: isAdmin } = await supabase.rpc("is_admin");
+    const { data: isAdmin } = await supabase.rpc("is_lumenzia_team");
     if (!isAdmin)
       return redirectKeepingCookies(request, response, "/painel", {});
   }

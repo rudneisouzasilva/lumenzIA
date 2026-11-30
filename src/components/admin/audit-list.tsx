@@ -22,6 +22,9 @@ const ACTIONS: Record<string, string> = {
   "testar.limite": "Limite do Testar alterado",
   "assistente.pausada": "Assistente pausada",
   "jobs.endereco": "Endereço dos jobs",
+  "equipe.adicionada": "Acesso ao admin dado",
+  "equipe.alterada": "Abas do admin alteradas",
+  "equipe.removida": "Acesso ao admin removido",
 };
 
 /** Linha do tempo da auditoria (o texto nunca contém o valor de um segredo). */

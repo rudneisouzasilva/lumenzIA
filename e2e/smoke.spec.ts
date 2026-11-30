@@ -54,6 +54,7 @@ const ADMIN = [
   "/admin/acessos",
   "/admin/auditoria",
   "/admin/avisos",
+  "/admin/equipe",
   "/admin/faturamento",
   "/admin/lancamento",
   "/admin/planos",
@@ -133,6 +134,23 @@ test("admin: telas do admin abrem; painel de clínica não", async ({ page }) =>
   await login(page, "admin@teste.local");
   for (const path of ADMIN) expect(await visit(page, path), path).toBe(path);
   expect(await visit(page, "/painel")).toBe("/admin");
+});
+
+test("admin só com Faturamento: as outras abas não abrem nem somem do menu à toa", async ({
+  page,
+}) => {
+  await login(page, "financeiro@teste.local");
+  expect(await visit(page, "/admin/faturamento")).toBe("/admin/faturamento");
+  const nav = page.locator("header nav");
+  await expect(nav.getByRole("link", { name: "Faturamento" })).toBeVisible();
+  for (const name of ["Clientes", "Planos", "Cortesias", "Quem acessa"])
+    await expect(nav.getByRole("link", { name })).toHaveCount(0);
+  for (const path of ADMIN.filter((p) => p !== "/admin/faturamento")) {
+    await page.goto(path);
+    await page.waitForURL("**/admin/faturamento");
+  }
+  await page.goto("/painel");
+  await page.waitForURL("**/admin/faturamento");
 });
 
 test("exportações: CSV para a dona, negado para a equipe", async ({

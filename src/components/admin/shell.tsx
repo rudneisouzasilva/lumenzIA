@@ -1,6 +1,5 @@
 "use client";
 
-import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -13,6 +12,7 @@ import {
   Rocket,
   ScrollText,
   ShieldCheck,
+  UserCog,
   Wallet,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -20,28 +20,69 @@ import { motion } from "motion/react";
 import { signOut } from "@/app/(auth)/actions";
 import { LogoMark } from "@/components/site/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import type { AdminSection } from "@/lib/admin/areas";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const NAV_GROUPS = [
+type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof Building2;
+  area: AdminSection;
+};
+
+const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Clientes",
-    items: [{ href: "/admin", label: "Clientes", icon: Building2 }],
+    items: [
+      { href: "/admin", label: "Clientes", icon: Building2, area: "clientes" },
+    ],
   },
   {
     title: "Financeiro",
     items: [
-      { href: "/admin/faturamento", label: "Faturamento", icon: Wallet },
-      { href: "/admin/planos", label: "Planos", icon: Tags },
-      { href: "/admin/acessos", label: "Cortesias", icon: Gift },
+      {
+        href: "/admin/faturamento",
+        label: "Faturamento",
+        icon: Wallet,
+        area: "faturamento",
+      },
+      { href: "/admin/planos", label: "Planos", icon: Tags, area: "planos" },
+      {
+        href: "/admin/acessos",
+        label: "Cortesias",
+        icon: Gift,
+        area: "cortesias",
+      },
     ],
   },
   {
     title: "Sistema",
     items: [
-      { href: "/admin/avisos", label: "Avisos de erro", icon: BellRing },
-      { href: "/admin/auditoria", label: "Auditoria", icon: ScrollText },
-      { href: "/admin/lancamento", label: "Lançamento", icon: Rocket },
+      {
+        href: "/admin/avisos",
+        label: "Avisos de erro",
+        icon: BellRing,
+        area: "avisos",
+      },
+      {
+        href: "/admin/auditoria",
+        label: "Auditoria",
+        icon: ScrollText,
+        area: "auditoria",
+      },
+      {
+        href: "/admin/lancamento",
+        label: "Lançamento",
+        icon: Rocket,
+        area: "lancamento",
+      },
+      {
+        href: "/admin/equipe",
+        label: "Quem acessa",
+        icon: UserCog,
+        area: "equipe",
+      },
     ],
   },
 ];
@@ -56,8 +97,11 @@ function isActive(pathname: string, href: string) {
 export function AdminShell({
   children,
   clinicLink,
+  nav,
 }: {
   children: React.ReactNode;
+  /** Abas do topo, já filtradas pelo que a pessoa pode abrir (ver AdminNavFor). */
+  nav: React.ReactNode;
   /** Atalho para o painel da clínica; só aparece para quem da equipe também tem uma clínica. */
   clinicLink?: React.ReactNode;
 }) {
@@ -94,10 +138,7 @@ export function AdminShell({
             </form>
           </div>
         </div>
-        {/* Na ficha da clínica o endereço só existe na hora do pedido: as abas entram depois. */}
-        <Suspense fallback={<AdminNav pathname="" />}>
-          <LiveAdminNav />
-        </Suspense>
+        {nav}
       </header>
       <main className="relative mx-auto w-full max-w-7xl min-w-0 flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <div
@@ -110,14 +151,30 @@ export function AdminShell({
   );
 }
 
-function LiveAdminNav() {
-  return <AdminNav pathname={usePathname()} />;
+/** Abas que a pessoa pode abrir (o servidor confere de novo em cada página). */
+export function AdminNavFor({ areas }: { areas: readonly string[] }) {
+  return <AdminNav pathname={usePathname()} areas={areas} />;
 }
 
-function AdminNav({ pathname }: { pathname: string }) {
+/** Enquanto as abas liberadas carregam: a barra vazia, na mesma altura. */
+export function AdminNavPlaceholder() {
+  return <AdminNav pathname="" areas={[]} />;
+}
+
+function AdminNav({
+  pathname,
+  areas,
+}: {
+  pathname: string;
+  areas: readonly string[];
+}) {
+  const groups = NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((item) => areas.includes(item.area)),
+  })).filter((g) => g.items.length);
   return (
-    <nav className="mx-auto flex max-w-7xl overflow-x-auto overflow-y-hidden px-4 sm:px-6">
-      {NAV_GROUPS.map((group, i) => (
+    <nav className="mx-auto flex h-11 max-w-7xl overflow-x-auto overflow-y-hidden px-4 sm:px-6">
+      {groups.map((group, i) => (
         <div
           key={group.title}
           role="group"

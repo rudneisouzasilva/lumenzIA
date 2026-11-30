@@ -50,7 +50,7 @@ const monthLabel = (key: string) =>
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 async function Billing() {
-  const { supabase } = await getAdminContext();
+  const { supabase } = await getAdminContext("faturamento");
   const sixMonthsAgo = new Date(currentTime() - 190 * 86_400_000).toISOString();
   const [subsRes, paymentsRes] = await Promise.all([
     supabase

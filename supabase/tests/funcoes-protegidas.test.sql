@@ -13,9 +13,11 @@ select set_eq(
   array[
     -- regras de acesso usadas pelas políticas do banco
     'is_admin', 'is_clinic_member', 'is_clinic_owner', 'member_can', 'member_can_any',
-    'shares_clinic_with', 'storage_clinic_id',
+    'shares_clinic_with', 'storage_clinic_id', 'is_lumenzia_team', 'is_admin_owner', 'admin_can',
+    'admin_my_areas',
     -- telas do painel e do admin (cada uma confere quem pede)
-    'admin_clinic_members', 'admin_clinics', 'attendance_inbox', 'clinic_member_emails',
+    'admin_clinic_members', 'admin_clinics', 'admin_team', 'admin_team_set', 'admin_team_remove',
+    'attendance_inbox', 'clinic_member_emails',
     'conversation_stats', 'funnel_stats', 'potential_contacts'
   ],
   'só as funções de tela e de regra de acesso ficam abertas para quem está logado'
