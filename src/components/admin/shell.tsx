@@ -229,7 +229,10 @@ function AdminNav({
     items: g.items.filter((item) => areas.includes(item.area)),
   })).filter((g) => g.items.length);
   return (
-    <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+    <nav
+      aria-label="Menu da equipe"
+      className="flex-1 space-y-6 overflow-y-auto px-3 py-4"
+    >
       {groups.map((group) => (
         <div key={group.title} role="group" aria-label={group.title}>
           <p className="mb-2 px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
