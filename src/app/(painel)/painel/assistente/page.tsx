@@ -11,14 +11,14 @@ import { PageHeader, PanelCard, PanelSkeleton } from "@/components/painel/page";
 import { getClinicSettings } from "@/lib/painel/data";
 import { TIMEOUT_OPTIONS } from "@/lib/painel/validation";
 
-export const metadata: Metadata = { title: "Assistente" };
+export const metadata: Metadata = { title: "Personalidade" };
 
 export default function AssistantPage() {
   return (
     <>
       <PageHeader
         icon={Sparkles}
-        title="Assistente"
+        title="Personalidade"
         description="Como ela se apresenta, como fala e tudo o que precisa saber sobre a clínica."
       />
       <Suspense fallback={<PanelSkeleton />}>

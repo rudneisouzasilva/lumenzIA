@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  WandSparkles,
   BellRing,
   BookOpen,
   Brain,
@@ -187,12 +188,6 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
         keywords: "perguntas da ia qualificação dados do agendamento",
         match: tabHrefs("roteiro"),
       },
-      {
-        href: "/painel/retomadas",
-        label: "Retomadas",
-        icon: CalendarSync,
-        keywords: "follow-up retorno voltar a chamar remarketing abandonadas",
-      },
     ],
   },
   {
@@ -216,12 +211,23 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
         icon: CalendarClock,
         keywords: "funcionamento feriados dias fechados",
       },
+    ],
+  },
+  {
+    title: "Automações",
+    items: [
       {
         href: "/painel/avisos",
         label: "Lembretes e avisos",
         icon: BellRing,
         keywords:
           "notificações aviso equipe e-mail email whatsapp lembrete paciente",
+      },
+      {
+        href: "/painel/retomadas",
+        label: "Retomadas",
+        icon: CalendarSync,
+        keywords: "follow-up retorno voltar a chamar remarketing abandonadas",
       },
       {
         href: "/painel/mensagens",
@@ -290,6 +296,13 @@ export const NAV_ITEMS = [
  */
 export const SEARCH_ITEMS: NavItem[] = [
   ...NAV_ITEMS,
+  {
+    href: "/painel/preencher",
+    label: "Preencher com IA",
+    icon: WandSparkles,
+    keywords:
+      "importar site texto documento tabela de preços instagram configurar automático",
+  },
   ...Object.values(PAGE_TABS)
     .flat()
     .filter((tab) => !NAV_ITEMS.some((item) => item.href === tab.href))
