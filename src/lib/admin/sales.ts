@@ -116,3 +116,52 @@ export function ownerWhatsappLink(
   };
   return `https://wa.me/${digits}?text=${encodeURIComponent(hello + body[stage])}`;
 }
+
+const DAY = 86_400_000;
+
+/** A partir de quantos dias sem abrir o painel ou sem conversa a clínica entra em "Pouco uso". */
+export const IDLE_DAYS = { panel: 14, messages: 7 } as const;
+
+type UsageInput = {
+  stage: SalesStage;
+  createdAt: string;
+  whatsapp: boolean;
+  instagram: boolean;
+  assistantOn: boolean;
+  agendaConnected: boolean;
+  agendaInUse: boolean;
+  messagesUsed: number | null;
+  messageQuota: number | null;
+  lastMessageAt: string | null;
+  lastPanelAccess: string | null;
+};
+
+/**
+ * O que a clínica ainda não aproveita do sistema, do mais importante para o menos. Só para quem
+ * tem acesso (cortesia ou assinatura): é o assunto do vendedor para ajudar e não perder a cliente.
+ */
+export function usageGaps(r: UsageInput, now = Date.now()): string[] {
+  if (r.stage !== "cortesia" && r.stage !== "pagante" && r.stage !== "cancelou")
+    return [];
+  const gaps: string[] = [];
+  const days = (iso: string) => Math.floor((now - Date.parse(iso)) / DAY);
+  if (!r.whatsapp) gaps.push("WhatsApp não conectado");
+  else if (!r.assistantOn) gaps.push("Assistente desligada");
+  else if (!r.lastMessageAt) gaps.push("Nenhuma conversa ainda");
+  else if (days(r.lastMessageAt) >= IDLE_DAYS.messages)
+    gaps.push(`Sem conversas há ${days(r.lastMessageAt)} dias`);
+  if (!r.lastPanelAccess) {
+    if (days(r.createdAt) >= 3)
+      gaps.push("Ninguém da clínica entrou no painel");
+  } else if (days(r.lastPanelAccess) >= IDLE_DAYS.panel)
+    gaps.push(`Ninguém entra no painel há ${days(r.lastPanelAccess)} dias`);
+  if (!r.agendaConnected) gaps.push("Agenda não conectada");
+  else if (!r.agendaInUse)
+    gaps.push("Agenda conectada, mas a assistente não usa");
+  if (!r.instagram) gaps.push("Instagram não conectado");
+  if (r.messageQuota && (r.messagesUsed ?? 0) >= r.messageQuota * 0.8)
+    gaps.push(
+      `${Math.round(((r.messagesUsed ?? 0) / r.messageQuota) * 100)}% do plano usado: hora de oferecer um plano maior`,
+    );
+  return gaps;
+}

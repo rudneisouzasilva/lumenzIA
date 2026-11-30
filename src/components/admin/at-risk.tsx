@@ -9,6 +9,9 @@ const currentTime = () => Date.now();
 
 const DAY = 86_400_000;
 
+/** A partir de quantos dias sem abrir o painel a clínica entra nos alertas. */
+const PANEL_IDLE_DAYS = 14;
+
 type Row = ClientRow;
 type Risk = { label: string; weight: number };
 
@@ -67,6 +70,16 @@ export function clinicRisks(r: Row, now = currentTime()): Risk[] {
       });
   }
   if (!r.is_active) risks.push({ label: "Assistente desligada", weight: 45 });
+  // Quem não abre o painel não vê conversas, funil nem retomadas: aproveita pouco o sistema.
+  const panel = r.last_panel_access ? Date.parse(r.last_panel_access) : 0;
+  const panelIdle = Math.floor((now - panel) / DAY);
+  if (!panel && now - Date.parse(r.created_at) >= 3 * DAY)
+    risks.push({ label: "Ninguém da clínica entrou no painel", weight: 52 });
+  else if (panel && panelIdle >= PANEL_IDLE_DAYS)
+    risks.push({
+      label: `Ninguém entra no painel há ${panelIdle} dias`,
+      weight: 52,
+    });
   // A clínica tira mais proveito do plano usando tudo: vale ajudar a conectar o que falta.
   if (!r.agenda) risks.push({ label: "Agenda não conectada", weight: 35 });
   else if (!r.agendaEnabled)

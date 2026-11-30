@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   CalendarClock,
+  Gauge,
   Gift,
   Handshake,
   Sparkles,
@@ -17,7 +18,7 @@ import {
 } from "@/components/admin/sales-board";
 import { PageHeader, PanelSkeleton } from "@/components/painel/page";
 import { getAdminContext } from "@/lib/admin/context";
-import { isContactDue, salesStage } from "@/lib/admin/sales";
+import { isContactDue, salesStage, usageGaps } from "@/lib/admin/sales";
 
 export const metadata: Metadata = { title: "Vendas" };
 
@@ -27,7 +28,7 @@ export default function SalesPage() {
       <PageHeader
         icon={Handshake}
         title="Vendas"
-        description="Quem se cadastrou e não assinou, quem está em cortesia, quem cancelou e quem paga. Marque quem cuida de cada clínica, o próximo contato e quem vendeu. Não mostra dados de pacientes."
+        description="Quem se cadastrou e não assinou, quem está em cortesia, quem cancelou e quem paga. Veja quem não aproveita o sistema (canais, agenda, conversas e acesso ao painel) e marque quem cuida de cada clínica, o próximo contato e quem vendeu. Não mostra dados de pacientes."
       />
       <Suspense fallback={<PanelSkeleton />}>
         <Sales />
@@ -66,24 +67,33 @@ async function Sales() {
     id: p.id,
     name: p.full_name?.trim() || "Sem nome",
   }));
-  const rows: SalesRow[] = salesRes.data.map((r) => ({
-    id: r.id,
-    name: r.name,
-    createdAt: r.created_at,
-    ownerName: r.owner_name,
-    ownerEmail: r.owner_email,
-    ownerPhone: r.owner_phone,
-    planName: r.plan_name,
-    periodEnd: r.current_period_end,
-    stage: salesStage(r, now),
-    whatsapp: r.whatsapp_connected,
-    instagram: r.instagram_connected,
-    assistantOn: r.assistant_on,
-    assignedTo: r.assigned_to,
-    nextContactOn: r.next_contact_on,
-    note: r.note,
-    soldBy: r.sold_by,
-  }));
+  const rows: SalesRow[] = salesRes.data.map((r) => {
+    const base = {
+      id: r.id,
+      name: r.name,
+      createdAt: r.created_at,
+      ownerName: r.owner_name,
+      ownerEmail: r.owner_email,
+      ownerPhone: r.owner_phone,
+      planName: r.plan_name,
+      periodEnd: r.current_period_end,
+      stage: salesStage(r, now),
+      whatsapp: r.whatsapp_connected,
+      instagram: r.instagram_connected,
+      assistantOn: r.assistant_on,
+      agendaConnected: r.agenda_connected,
+      agendaInUse: r.agenda_in_use,
+      messagesUsed: r.messages_used,
+      messageQuota: r.message_quota,
+      lastMessageAt: r.last_message_at,
+      lastPanelAccess: r.last_panel_access,
+      assignedTo: r.assigned_to,
+      nextContactOn: r.next_contact_on,
+      note: r.note,
+      soldBy: r.sold_by,
+    };
+    return { ...base, gaps: usageGaps(base, now) };
+  });
 
   const since = (days: number) =>
     rows.filter((r) => now - Date.parse(r.createdAt) < days * 86_400_000)
@@ -122,12 +132,17 @@ async function Sales() {
       label: "Contatos para hoje",
       value: rows.filter((r) => isContactDue(r.nextContactOn, now)).length,
     },
+    {
+      icon: Gauge,
+      label: "Pouco uso",
+      value: rows.filter((r) => r.gaps.length > 0).length,
+    },
     { icon: Trophy, label: "Vendas no mês", value: soldThisMonth.length },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-7">
         {stats.map((s) => (
           <div
             key={s.label}

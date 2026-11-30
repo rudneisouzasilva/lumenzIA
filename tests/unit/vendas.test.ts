@@ -5,6 +5,7 @@ import {
   ownerWhatsappLink,
   salesStage,
   todayInBrazil,
+  usageGaps,
 } from "@/lib/admin/sales";
 
 const NOW = Date.parse("2026-11-30T15:00:00Z");
@@ -59,5 +60,63 @@ describe("situação comercial da clínica (aba Vendas)", () => {
     expect(decodeURIComponent(link!.split("text=")[1])).toMatch(/^Olá, Ana!/);
     expect(ownerWhatsappLink(null, "Ana", "pagante")).toBeNull();
     expect(ownerWhatsappLink("123", "Ana", "pagante")).toBeNull();
+  });
+});
+
+describe("pouco uso do sistema (aba Vendas)", () => {
+  const full = {
+    stage: "pagante" as const,
+    createdAt: "2026-10-01T12:00:00Z",
+    whatsapp: true,
+    instagram: true,
+    assistantOn: true,
+    agendaConnected: true,
+    agendaInUse: true,
+    messagesUsed: 100,
+    messageQuota: 500,
+    lastMessageAt: "2026-11-30T10:00:00Z",
+    lastPanelAccess: "2026-11-29T10:00:00Z",
+  };
+
+  it("clínica usando tudo não aparece", () => {
+    expect(usageGaps(full, NOW)).toEqual([]);
+  });
+
+  it("aponta canais, agenda, conversas paradas e painel sem acesso", () => {
+    expect(
+      usageGaps(
+        {
+          ...full,
+          instagram: false,
+          agendaInUse: false,
+          lastMessageAt: "2026-11-20T10:00:00Z",
+          lastPanelAccess: "2026-11-01T10:00:00Z",
+        },
+        NOW,
+      ),
+    ).toEqual([
+      "Sem conversas há 10 dias",
+      "Ninguém entra no painel há 29 dias",
+      "Agenda conectada, mas a assistente não usa",
+      "Instagram não conectado",
+    ]);
+    expect(
+      usageGaps({ ...full, whatsapp: false, lastPanelAccess: null }, NOW),
+    ).toEqual([
+      "WhatsApp não conectado",
+      "Ninguém da clínica entrou no painel",
+    ]);
+  });
+
+  it("80% do plano usado vira oportunidade de plano maior", () => {
+    expect(usageGaps({ ...full, messagesUsed: 420 }, NOW)).toEqual([
+      "84% do plano usado: hora de oferecer um plano maior",
+    ]);
+  });
+
+  it("quem não tem acesso fica de fora (o assunto é outro)", () => {
+    expect(
+      usageGaps({ ...full, stage: "nao_assinou", whatsapp: false }, NOW),
+    ).toEqual([]);
   });
 });

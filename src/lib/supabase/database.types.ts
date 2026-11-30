@@ -437,6 +437,7 @@ export type Database = {
         Row: {
           clinic_id: string;
           created_at: string;
+          last_seen_at: string | null;
           permissions: string[] | null;
           role: Database["public"]["Enums"]["member_role"];
           user_id: string;
@@ -447,6 +448,7 @@ export type Database = {
         Insert: {
           clinic_id: string;
           created_at?: string;
+          last_seen_at?: string | null;
           permissions?: string[] | null;
           role?: Database["public"]["Enums"]["member_role"];
           user_id: string;
@@ -456,6 +458,7 @@ export type Database = {
         Update: {
           clinic_id?: string;
           created_at?: string;
+          last_seen_at?: string | null;
           permissions?: string[] | null;
           role?: Database["public"]["Enums"]["member_role"];
           user_id?: string;
@@ -2101,6 +2104,7 @@ export type Database = {
           whatsapp_display_phone: string | null;
           whatsapp_phone_number_id: string | null;
           is_internal: boolean;
+          last_panel_access: string | null;
         }[];
       };
       admin_sales: {
@@ -2129,6 +2133,10 @@ export type Database = {
           note: string;
           sold_by: string | null;
           sold_at: string | null;
+          agenda_connected: boolean;
+          agenda_in_use: boolean;
+          last_message_at: string | null;
+          last_panel_access: string | null;
         }[];
       };
       admin_sales_save: {
@@ -2141,6 +2149,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      panel_seen: { Args: Record<PropertyKey, never>; Returns: undefined };
       admin_set_internal: {
         Args: { p_clinic_id: string; p_internal: boolean };
         Returns: undefined;
