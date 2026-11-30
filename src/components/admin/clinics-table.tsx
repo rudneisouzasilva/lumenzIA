@@ -177,7 +177,7 @@ export function ClinicsTable({ rows }: { rows: Row[] }) {
                 <th className="px-3 py-3 font-medium">Assinatura</th>
                 <th className="px-3 py-3 font-medium">Uso do ciclo</th>
                 <th className="px-3 py-3 font-medium">Canais e agenda</th>
-                <th className="px-3 py-3 font-medium">Última conversa</th>
+                <th className="px-3 py-3 font-medium">Última atividade</th>
                 <th className="w-8" />
               </tr>
             </thead>
@@ -285,8 +285,19 @@ export function ClinicsTable({ rows }: { rows: Row[] }) {
                           : "Assistente pausada"}
                       </p>
                     </td>
-                    <td className="px-3 py-3 text-muted-foreground">
-                      {r.last_message_at ? date(r.last_message_at) : "—"}
+                    <td className="space-y-0.5 px-3 py-3 text-xs text-muted-foreground">
+                      <p>
+                        Conversa:{" "}
+                        {r.last_message_at
+                          ? date(r.last_message_at)
+                          : "nenhuma"}
+                      </p>
+                      <p>
+                        Painel:{" "}
+                        {r.last_panel_access
+                          ? date(r.last_panel_access)
+                          : "nunca entrou"}
+                      </p>
                     </td>
                     <td className="pr-4">
                       <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />

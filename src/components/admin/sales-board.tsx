@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import {
   AtSign,
+  CalendarDays,
   CalendarClock,
   ChevronDown,
   Loader2,
@@ -43,6 +44,14 @@ export type SalesRow = {
   whatsapp: boolean;
   instagram: boolean;
   assistantOn: boolean;
+  agendaConnected: boolean;
+  agendaInUse: boolean;
+  messagesUsed: number | null;
+  messageQuota: number | null;
+  lastMessageAt: string | null;
+  lastPanelAccess: string | null;
+  /** O que a clínica ainda não aproveita (usageGaps). */
+  gaps: string[];
   assignedTo: string | null;
   nextContactOn: string | null;
   note: string;
@@ -75,7 +84,7 @@ const date = (iso: string) =>
 /** "2026-12-03" → "03/12/2026" sem passar por fuso. */
 const day = (ymd: string) => ymd.split("-").reverse().join("/");
 
-type Filter = "hoje" | "minhas" | "todas" | SalesStage;
+type Filter = "hoje" | "minhas" | "todas" | "pouco-uso" | SalesStage;
 
 /** Lista da aba Vendas: filtros por situação, busca e o acompanhamento de cada clínica. */
 export function SalesBoard({
@@ -107,6 +116,11 @@ export function SalesBoard({
         id: "minhas",
         label: "Comigo",
         test: (r) => r.assignedTo === me,
+      },
+      {
+        id: "pouco-uso",
+        label: "Pouco uso",
+        test: (r) => r.gaps.length > 0,
       },
       ...SALES_STAGES.map((s) => ({
         id: s.id,
@@ -244,7 +258,44 @@ export function SalesBoard({
                         icon={Power}
                         label="Assistente"
                       />
+                      <Usage
+                        on={r.agendaInUse}
+                        icon={CalendarDays}
+                        label="Agenda"
+                      />
                     </p>
+                    {r.stage !== "nao_assinou" && (
+                      <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        {r.messageQuota ? (
+                          <span className="tabular-nums">
+                            Plano usado: {r.messagesUsed ?? 0} de{" "}
+                            {r.messageQuota}
+                          </span>
+                        ) : null}
+                        <span>
+                          Última conversa:{" "}
+                          {r.lastMessageAt ? date(r.lastMessageAt) : "nenhuma"}
+                        </span>
+                        <span>
+                          Painel:{" "}
+                          {r.lastPanelAccess
+                            ? `último acesso ${date(r.lastPanelAccess)}`
+                            : "nunca entrou"}
+                        </span>
+                      </p>
+                    )}
+                    {r.gaps.length > 0 && (
+                      <ul className="flex flex-wrap gap-1.5">
+                        {r.gaps.map((g) => (
+                          <li
+                            key={g}
+                            className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300"
+                          >
+                            {g}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {(r.assignedTo || r.nextContactOn || r.soldBy) && (
                       <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
                         {r.assignedTo && (

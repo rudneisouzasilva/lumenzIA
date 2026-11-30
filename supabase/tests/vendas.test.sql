@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path to public, extensions;
 
-select plan(20);
+select plan(23);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000be001', 'dono@teste.local', '{}'),
@@ -82,6 +82,13 @@ select throws_ok(
   '42501', null, 'dona de clínica não se marca como interna'
 );
 
+select lives_ok($$ select public.panel_seen() $$, 'abrir o painel marca o último acesso');
+select is(
+  (select count(*)::int from public.clinic_members
+    where user_id = '00000000-0000-0000-0000-00000000be0a' and last_seen_at > now() - interval '1 minute'),
+  1, 'o último acesso da dona fica gravado'
+);
+
 -- Dono principal --------------------------------------------------------
 select tests.login('00000000-0000-0000-0000-0000000be001');
 select ok(public.admin_my_areas() @> array['vendas', 'equipe'], 'o dono principal tem a aba Vendas');
@@ -96,6 +103,10 @@ select is(
   'interno até 2099', 'a clínica interna ganha acesso sem cobrança'
 );
 select is((select count(*)::int from public.admin_sales()), 1, 'a clínica interna sai da aba Vendas');
+select ok(
+  (select last_panel_access is not null from public.admin_clinics() where id = (select a from tests.ids)),
+  'Clientes mostra o último acesso ao painel'
+);
 select throws_ok(
   $$ select public.admin_set_internal((select b from tests.ids), true) $$,
   '22023', null, 'clínica com assinatura paga em dia não vira interna'

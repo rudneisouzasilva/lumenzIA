@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import type { User } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 
 import {
   getMyClinicWithSubscriptions,
@@ -42,6 +42,13 @@ export const getPanelContext = cache(async () => {
 
   const subscription = pickActiveSubscription(found.subscriptions);
   if (!subscription) redirect("/assinatura");
+
+  // Marca que a pessoa abriu o painel (para a LumenzIA ver quem usa o sistema). Depois da
+  // resposta, sem atrasar a tela; o banco grava no máximo uma vez por hora.
+  after(async () => {
+    const { error } = await supabase.rpc("panel_seen");
+    if (error) console.error("[painel] último acesso:", error.message);
+  });
 
   return { supabase, user, clinic: found.clinic, subscription };
 });
