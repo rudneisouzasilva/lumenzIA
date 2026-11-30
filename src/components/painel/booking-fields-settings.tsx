@@ -98,7 +98,7 @@ export function BookingFieldsForm({ initial }: { initial: BookingFields }) {
         </FixedRow>
         <FixedRow
           label="Telefone"
-          hint="Vem do próprio WhatsApp. A assistente só pergunta quando o agendamento é para outra pessoa."
+          hint="No WhatsApp, vem do próprio número, e a assistente só pergunta quando o agendamento é para outra pessoa. No Instagram, ela sempre pede o WhatsApp para enviar a confirmação e o lembrete."
         >
           <p className="text-sm text-muted-foreground sm:text-right">
             Automático
