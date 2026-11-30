@@ -71,7 +71,8 @@ export function IdentityForm({
         error={form.formState.errors.assistantName?.message}
         hint={
           <p className="-mt-1 text-sm text-muted-foreground">
-            É como ela se apresenta para os pacientes no WhatsApp.
+            É como ela se apresenta para os pacientes no WhatsApp e no
+            Instagram.
           </p>
         }
         {...form.register("assistantName")}
@@ -349,7 +350,7 @@ export function PastConversationsForm({
     >
       <TextareaField
         label="Conversas reais da clínica"
-        hint="Cole trechos de conversas do WhatsApp que deram certo. Apague nomes e telefones dos pacientes antes."
+        hint="Cole trechos de conversas do WhatsApp ou do Instagram que deram certo. Apague nomes e telefones dos pacientes antes."
         placeholder={
           "Paciente: Vocês fazem harmonização?\nClínica: Fazemos sim! A avaliação é gratuita e dura uns 30 minutos. Quer que eu veja um horário para você?"
         }

@@ -407,7 +407,7 @@ async function create(
             ([label, value]) => `${label}: ${value}`,
           ),
           notes ? `Observações: ${notes}` : "",
-          "Agendado pela assistente LumenzIA no WhatsApp.",
+          "Agendado pela assistente LumenzIA.",
         ]
           .filter(Boolean)
           .join("\n"),

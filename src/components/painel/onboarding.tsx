@@ -118,7 +118,7 @@ export function Onboarding({
                       "Como sua assistente vai se apresentar?",
                       "O que ela precisa saber da clínica?",
                       "Quando a clínica atende?",
-                      "Quais dúvidas mais chegam no WhatsApp?",
+                      "Quais dúvidas mais chegam para a clínica?",
                     ][step]
                   }
                 </h2>

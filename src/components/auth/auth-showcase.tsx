@@ -11,7 +11,7 @@ const highlights = [
   {
     icon: MessageCircleHeart,
     title: "Responde em segundos",
-    text: "Dúvidas, preços e fotos no WhatsApp, a qualquer hora.",
+    text: "Dúvidas, preços e fotos no WhatsApp e no Instagram, a qualquer hora.",
   },
   {
     icon: CalendarCheck,
@@ -58,7 +58,7 @@ export function AuthShowcase() {
           transition={{ duration: 0.7, ease }}
           className="font-display text-4xl leading-tight font-semibold text-balance"
         >
-          Sua clínica atendendo no WhatsApp enquanto você cuida dos pacientes.
+          A recepção inteligente da sua clínica, no WhatsApp e no Instagram.
         </motion.h2>
 
         <ul className="mt-10 space-y-5">
