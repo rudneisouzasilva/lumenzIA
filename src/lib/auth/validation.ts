@@ -32,7 +32,10 @@ export const signUpSchema = z.object({
   phone: z
     .string()
     .trim()
-    .refine((v) => normalizeTypedPhone(v) !== null, "Informe o WhatsApp com DDD. Se for de fora do Brasil, comece com + e o código do país."),
+    .refine(
+      (v) => normalizeTypedPhone(v) !== null,
+      "Informe o WhatsApp com DDD. Se for de fora do Brasil, comece com + e o código do país.",
+    ),
   email,
   password,
 });
