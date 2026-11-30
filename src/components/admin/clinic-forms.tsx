@@ -573,9 +573,7 @@ export function AdminTestLimit({
           {pending && <Loader2 className="animate-spin" />}
           Salvar
         </Button>
-        <span className="text-muted-foreground">
-          {used} usadas neste mês
-        </span>
+        <span className="text-muted-foreground">{used} usadas neste mês</span>
       </div>
       <p className="text-xs text-muted-foreground">
         Vale para o Testar assistente do painel. O padrão é 200, 0 pausa o

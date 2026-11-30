@@ -56,7 +56,10 @@ export async function testAssistant(input: unknown): Promise<TestReply> {
     ({ limit } = await getTestUsage(ctx.clinic.id));
   } catch (e) {
     console.error("[testar] limite:", (e as Error).message);
-    return { ok: false, error: "Não foi possível testar agora. Tente de novo." };
+    return {
+      ok: false,
+      error: "Não foi possível testar agora. Tente de novo.",
+    };
   }
   const { data: used, error: usageError } = await createAdminClient().rpc(
     "consume_test_message",
