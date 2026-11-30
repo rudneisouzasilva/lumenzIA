@@ -32,25 +32,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
+import { Frame, Pop, type Deck, type Slide } from "./presentation-parts";
+import { TOUR_SLIDES } from "./presentation-tour";
+
 /**
  * Apresentação da LumenzIA para mostrar a uma clínica (aba Apresentação do /admin). Roda em tela
  * cheia, avança com as setas, espaço ou clique, e só usa dados inventados: nenhum paciente ou
  * clínica de verdade aparece. Cada passo traz uma dica do que falar, escondida por padrão.
  */
 
-type Ctx = { clinic: string };
-
-type Slide = {
-  eyebrow: string;
-  title: (c: Ctx) => string;
-  text: string;
-  bullets?: string[];
-  /** O que falar neste passo (só aparece quando "Dica de fala" está ligada). */
-  tip: string;
-  visual: (c: Ctx) => React.ReactNode;
-};
-
-const SLIDES: Slide[] = [
+const SALES_SLIDES: Slide[] = [
   {
     eyebrow: "Apresentação",
     title: (c) =>
@@ -169,10 +160,31 @@ const SLIDES: Slide[] = [
  * Tela inicial (dentro do /admin) e a apresentação em tela cheia
  * -------------------------------------------------------------------------------------------- */
 
+const DECKS: Deck[] = [
+  {
+    id: "comercial",
+    label: "Apresentação comercial",
+    description:
+      "Mostra o que a LumenzIA resolve para a clínica, com foco em benefício.",
+    when: "Para a primeira conversa, antes de a clínica fechar.",
+    slides: SALES_SLIDES,
+  },
+  {
+    id: "painel",
+    label: "Passeio pelo painel",
+    description:
+      "Percorre todas as áreas do painel da clínica, de forma resumida.",
+    when: "Para quem já fechou ou quer ver como é o dia a dia no painel.",
+    slides: TOUR_SLIDES,
+  },
+];
+
 export function PresentationLauncher() {
   const [clinic, setClinic] = useState("");
+  const [deckId, setDeckId] = useState(DECKS[0].id);
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState(0);
+  const deck = DECKS.find((d) => d.id === deckId) ?? DECKS[0];
 
   const launch = (from: number) => {
     setStart(from);
@@ -182,68 +194,109 @@ export function PresentationLauncher() {
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-      <div className="h-fit rounded-2xl border bg-card p-6 shadow-sm">
-        <div className="grid gap-2">
-          <Label htmlFor="apresentacao-clinica">
-            Nome da clínica (opcional)
-          </Label>
-          <Input
-            id="apresentacao-clinica"
-            value={clinic}
-            maxLength={40}
-            placeholder="Ex.: Clínica Bella Pele"
-            onChange={(e) => setClinic(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">
-            Aparece na capa, na conversa de exemplo e no fechamento.
-          </p>
-        </div>
-        <Button className="mt-5 w-full" size="lg" onClick={() => launch(0)}>
-          <Play /> Começar apresentação
-        </Button>
-        <ul className="mt-5 space-y-1.5 text-xs text-muted-foreground">
-          <li>Setas, espaço ou clique avançam. Esc sai.</li>
-          <li>
-            A tecla <kbd className="rounded border px-1">D</kbd> mostra ou
-            esconde a dica do que falar.
-          </li>
-          <li>Tudo é exemplo: nenhum paciente de verdade aparece.</li>
-        </ul>
+    <div className="grid gap-6">
+      <div
+        role="radiogroup"
+        aria-label="Qual apresentação"
+        className="grid gap-3 sm:grid-cols-2"
+      >
+        {DECKS.map((d) => {
+          const active = d.id === deck.id;
+          return (
+            <button
+              key={d.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => setDeckId(d.id)}
+              className={cn(
+                "rounded-2xl border bg-card p-5 text-left shadow-sm transition-colors",
+                active
+                  ? "border-primary ring-2 ring-primary/20"
+                  : "hover:border-primary/40",
+              )}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="font-semibold">{d.label}</span>
+                <span className="text-xs text-muted-foreground">
+                  {d.slides.length} passos
+                </span>
+              </span>
+              <span className="mt-1 block text-sm text-muted-foreground">
+                {d.description}
+              </span>
+              <span className="mt-2 block text-xs text-primary">{d.when}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="rounded-2xl border bg-card p-6 shadow-sm">
-        <h2 className="font-semibold">Roteiro ({SLIDES.length} passos)</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Clique em um passo para começar dele.
-        </p>
-        <ol className="mt-4 grid gap-2">
-          {SLIDES.map((s, i) => (
-            <li key={i}>
-              <button
-                type="button"
-                onClick={() => launch(i)}
-                className="flex w-full gap-3 rounded-xl border bg-background/60 p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
-              >
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  {i + 1}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">
-                    {s.title({ clinic: clinic.trim() })}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
-                    Dica: {s.tip}
-                  </span>
-                </span>
-              </button>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <div className="h-fit rounded-2xl border bg-card p-6 shadow-sm">
+          <div className="grid gap-2">
+            <Label htmlFor="apresentacao-clinica">
+              Nome da clínica (opcional)
+            </Label>
+            <Input
+              id="apresentacao-clinica"
+              value={clinic}
+              maxLength={40}
+              placeholder="Ex.: Clínica Bella Pele"
+              onChange={(e) => setClinic(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Aparece nos títulos e nas telas de exemplo.
+            </p>
+          </div>
+          <Button className="mt-5 w-full" size="lg" onClick={() => launch(0)}>
+            <Play /> Começar: {deck.label.toLowerCase()}
+          </Button>
+          <ul className="mt-5 space-y-1.5 text-xs text-muted-foreground">
+            <li>Setas, espaço ou clique avançam. Esc sai.</li>
+            <li>
+              A tecla <kbd className="rounded border px-1">D</kbd> mostra ou
+              esconde a dica do que falar.
             </li>
-          ))}
-        </ol>
+            <li>Tudo é exemplo: nenhum paciente de verdade aparece.</li>
+          </ul>
+        </div>
+
+        <div className="rounded-2xl border bg-card p-6 shadow-sm">
+          <h2 className="font-semibold">
+            Roteiro: {deck.label} ({deck.slides.length} passos)
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Clique em um passo para começar dele.
+          </p>
+          <ol className="mt-4 grid gap-2">
+            {deck.slides.map((s, i) => (
+              <li key={`${deck.id}-${i}`}>
+                <button
+                  type="button"
+                  onClick={() => launch(i)}
+                  className="flex w-full gap-3 rounded-xl border bg-background/60 p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                >
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">
+                      {s.title({ clinic: clinic.trim() })}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      Dica: {s.tip}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
 
       {open && (
         <PresentationPlayer
+          slides={deck.slides}
           clinic={clinic.trim()}
           start={start}
           onClose={() => {
@@ -258,10 +311,12 @@ export function PresentationLauncher() {
 }
 
 function PresentationPlayer({
+  slides,
   clinic,
   start,
   onClose,
 }: {
+  slides: Slide[];
   clinic: string;
   start: number;
   onClose: () => void;
@@ -271,7 +326,7 @@ function PresentationPlayer({
   const [showTip, setShowTip] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const reduceMotion = useReducedMotion();
-  const last = SLIDES.length - 1;
+  const last = slides.length - 1;
 
   const go = useCallback(
     (delta: number) => {
@@ -306,7 +361,7 @@ function PresentationPlayer({
     };
   }, [go, onClose]);
 
-  const slide = SLIDES[index];
+  const slide = slides[index];
   const ctx = { clinic };
 
   return (
@@ -334,7 +389,7 @@ function PresentationPlayer({
           </span>
         </span>
         <div className="mx-auto hidden items-center gap-1.5 md:flex">
-          {SLIDES.map((_, i) => (
+          {slides.map((_, i) => (
             <button
               key={i}
               type="button"
@@ -456,7 +511,7 @@ function PresentationPlayer({
           <ArrowLeft /> Voltar
         </Button>
         <span className="mx-auto text-sm text-muted-foreground tabular-nums">
-          {index + 1} de {SLIDES.length}
+          {index + 1} de {slides.length}
         </span>
         {index === last ? (
           <Button onClick={onClose}>
@@ -475,59 +530,6 @@ function PresentationPlayer({
 /* ----------------------------------------------------------------------------------------------
  * Telas de exemplo (todas com dados inventados)
  * -------------------------------------------------------------------------------------------- */
-
-function Frame({
-  title,
-  children,
-  className,
-}: {
-  title: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: 0.1 }}
-      className={cn(
-        "overflow-hidden rounded-2xl border bg-card shadow-2xl shadow-primary/10",
-        className,
-      )}
-    >
-      <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-2.5">
-        <span className="size-2.5 rounded-full bg-rose-400/80" />
-        <span className="size-2.5 rounded-full bg-amber-400/80" />
-        <span className="size-2.5 rounded-full bg-emerald-400/80" />
-        <span className="ml-2 truncate text-xs text-muted-foreground">
-          {title}
-        </span>
-      </div>
-      <div className="p-4 sm:p-5">{children}</div>
-    </motion.div>
-  );
-}
-
-function Pop({
-  delay = 0,
-  className,
-  children,
-}: {
-  delay?: number;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ delay, type: "spring", stiffness: 300, damping: 26 }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
-}
 
 function Cover() {
   return (
