@@ -49,3 +49,4 @@ supabase/.temp
 # testes de ponta a ponta (Playwright)
 /test-results/
 /playwright-report/
+/e2e/.mfa.json

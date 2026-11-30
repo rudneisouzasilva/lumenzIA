@@ -18,6 +18,7 @@ const PRIVATE_PREFIXES = [
   "/assinatura",
   "/pagamento",
   "/redefinir-senha",
+  "/verificacao",
 ];
 // Só para quem NÃO está logado; com sessão, vai direto para o painel (que manda para a
 // assinatura quando ela ainda não está ativa).
@@ -75,6 +76,11 @@ export async function updateSession(request: NextRequest) {
     const { data: isAdmin } = await supabase.rpc("is_lumenzia_team");
     if (!isAdmin)
       return redirectKeepingCookies(request, response, "/painel", {});
+    // Verificação em duas etapas: sem o código do app autenticador, o banco não libera o admin.
+    if (data?.claims?.aal !== "aal2")
+      return redirectKeepingCookies(request, response, "/verificacao", {
+        next: pathname + search,
+      });
   }
   // Painel da clínica: quem não tem clínica com assinatura ativa nem vê a moldura (sem isso, o
   // menu aparece por um instante antes de a página mandar para /assinatura ou /admin).
