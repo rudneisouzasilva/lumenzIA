@@ -149,6 +149,8 @@ begin
 end;
 $$;
 
+revoke execute on function public.images_kind_is_fixed() from public, anon, authenticated;
+
 drop trigger if exists images_kind_fixed on public.images;
 create trigger images_kind_fixed
   before update on public.images
