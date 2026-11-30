@@ -72,7 +72,15 @@ export async function signIn(
     target === "/painel" || target.startsWith("/painel/")
       ? await panelRedirect(supabase, data.user.id, target)
       : null;
-  redirect(blocked ?? target);
+  const destination = blocked ?? target;
+  // Equipe LumenzIA indo para o /admin: primeiro o código do app autenticador (2FA). Vai direto
+  // para a tela do código pelo mesmo motivo acima (o redirect do proxy prenderia a tela).
+  if (destination === "/admin" || destination.startsWith("/admin/")) {
+    const { data: isTeam } = await supabase.rpc("is_lumenzia_team");
+    if (isTeam)
+      redirect(`/verificacao?next=${encodeURIComponent(destination)}`);
+  }
+  redirect(destination);
 }
 
 /**

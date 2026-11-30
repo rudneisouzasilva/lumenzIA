@@ -8,7 +8,7 @@ export const ADMIN_AREAS = [
     id: "clientes",
     label: "Clientes",
     href: "/admin",
-    hint: "Lista de clínicas e a ficha de cada uma (conversas, WhatsApp, agenda, notas). Vê dados de pacientes.",
+    hint: "Lista de clínicas e a ficha de cada uma (dona, plano, WhatsApp, agenda, notas). Não vê conversas nem dados de pacientes.",
   },
   {
     id: "vendas",

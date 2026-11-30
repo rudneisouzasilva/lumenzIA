@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path to public, extensions;
 
-select plan(30);
+select plan(36);
 
 -- Pessoas: dono principal, alguém só com Faturamento, alguém com Auditoria + Avisos de erro e a
 -- dona de uma clínica (sem nada no admin).
@@ -74,8 +74,9 @@ begin
 end $$;
 grant execute on all functions in schema tests to authenticated, anon;
 
-create function tests.login(uid uuid) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+-- aal2 = sessão confirmada pelo código do app autenticador (verificação em duas etapas).
+create function tests.login(uid uuid, aal text default 'aal2') returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'aal', aal)::text, true);
 $$;
 
 set local role authenticated;
@@ -128,12 +129,24 @@ select is(public.admin_my_areas(), '{}'::text[], 'dona de clínica não tem nenh
 select ok(not public.is_lumenzia_team(), 'dona de clínica não é da equipe LumenzIA');
 select throws_ok($$ select * from public.admin_team() $$, '42501', null, 'dona de clínica não vê a equipe do admin');
 
+-- Dono principal sem o código do app autenticador -------------------------
+select tests.login('00000000-0000-0000-0000-0000000ad001', 'aal1');
+select ok(public.is_lumenzia_team(), 'sem o código, continua sendo reconhecido como da equipe');
+select ok(not public.is_admin(), 'sem o código, não abre os dados das clínicas');
+select is((select tests.visible_rows(a) from tests.ids), '{}'::text[], 'sem o código, não vê nada das clínicas');
+select throws_ok($$ select * from public.admin_clinics() $$, '42501', null, 'sem o código, não abre a lista de clientes');
+select throws_ok($$ select * from public.admin_team() $$, '42501', null, 'sem o código, não mexe na equipe');
+
 -- Dono principal -------------------------------------------------------
 select tests.login('00000000-0000-0000-0000-0000000ad001');
 select ok(public.admin_my_areas() @> array['clientes', 'faturamento', 'equipe'], 'o dono principal tem todas as abas e a de equipe');
 select ok(
-  (select tests.visible_rows(a) from tests.ids) @> array['contacts', 'conversations', 'messages', 'payments', 'admin_audit_log'],
-  'o dono principal continua vendo tudo'
+  (select tests.visible_rows(a) from tests.ids) @> array['clinics', 'payments', 'admin_audit_log'],
+  'o dono principal vê clínicas, cobrança e auditoria'
+);
+select ok(
+  not ((select tests.visible_rows(a) from tests.ids) && array['contacts', 'conversations', 'messages', 'appointments']),
+  'nem o dono principal lê pacientes e conversas das clínicas'
 );
 select is((select count(*)::int from public.admin_team()), 3, 'o dono vê as três pessoas da equipe');
 select is(

@@ -14,7 +14,7 @@ select set_eq(
     -- regras de acesso usadas pelas políticas do banco
     'is_admin', 'is_clinic_member', 'is_clinic_owner', 'member_can', 'member_can_any',
     'shares_clinic_with', 'storage_clinic_id', 'is_lumenzia_team', 'is_admin_owner', 'admin_can',
-    'admin_my_areas',
+    'admin_my_areas', 'admin_mfa_ok',
     -- telas do painel e do admin (cada uma confere quem pede)
     'admin_clinic_members', 'admin_clinics', 'admin_team', 'admin_team_set', 'admin_team_remove',
     'admin_sales', 'admin_sales_save', 'admin_set_internal',

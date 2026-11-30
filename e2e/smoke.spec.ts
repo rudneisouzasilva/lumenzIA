@@ -1,4 +1,8 @@
+import { existsSync, readFileSync } from "node:fs";
+
 import { expect, test, type Page } from "@playwright/test";
+
+import { totp } from "./totp";
 
 /**
  * Passa por todas as telas com os quatro tipos de acesso e por algumas ações do dia a dia. Quebra
@@ -7,6 +11,11 @@ import { expect, test, type Page } from "@playwright/test";
  */
 
 const PASSWORD = process.env.E2E_PASSWORD ?? "Teste-12345";
+
+const MFA_FILE = "e2e/.mfa.json"; // gravado pelo e2e/seed.mjs (roda da raiz do projeto)
+const MFA_SECRETS: Record<string, string> = existsSync(MFA_FILE)
+  ? JSON.parse(readFileSync(MFA_FILE, "utf8"))
+  : {};
 
 const PUBLIC = [
   "/",
@@ -80,6 +89,24 @@ async function login(page: Page, email: string) {
   await page.locator("input[type=password]").fill(PASSWORD);
   await page.locator("button[type=submit]").click();
   await page.waitForURL((url) => !url.pathname.startsWith("/entrar"));
+  // Equipe LumenzIA: o /admin pede o código do app autenticador (chaves do e2e/seed.mjs).
+  const secret = MFA_SECRETS[email];
+  if (!secret) return;
+  await page.waitForURL("**/verificacao**");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await page.locator("#mfa-code").fill(totp(secret));
+    await page.getByRole("button", { name: "Confirmar" }).click();
+    try {
+      await page.waitForURL((url) => !url.pathname.startsWith("/verificacao"), {
+        timeout: 10_000,
+      });
+      return;
+    } catch {
+      // O mesmo código não vale duas vezes: espera o próximo (30 s).
+      await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);
+    }
+  }
+  throw new Error(`${email}: código do app autenticador recusado`);
 }
 
 /** Abre a tela e devolve onde parou, falhando em erro 500, erro de página ou tela de erro. */

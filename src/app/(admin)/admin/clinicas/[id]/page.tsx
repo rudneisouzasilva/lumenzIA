@@ -110,7 +110,8 @@ async function Clinic({
       .limit(100),
     // Só diz se cada segredo existe; o valor nunca sai do Vault.
     createAdminClient().rpc("clinic_secret_status", { p_clinic_id: id }),
-    supabase
+    // Só a contagem: a equipe não lê as conversas (o banco não deixa; migração 0047).
+    createAdminClient()
       .from("conversations")
       .select("id", { count: "exact", head: true })
       .eq("clinic_id", id)

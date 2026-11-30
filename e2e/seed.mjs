@@ -6,6 +6,9 @@
 // Funil, na clínica da dona), admin (sem clínica), financeiro (admin só com a aba Faturamento) e a dona de outra clínica (plano liberado, sem
 // pacientes), para conferir que uma clínica não vê a outra. Senha de todos: E2E_PASSWORD.
 
+import { createHmac } from "node:crypto";
+import { writeFileSync } from "node:fs";
+
 import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -76,6 +79,46 @@ must(
     .from("profiles")
     .update({ is_admin: true, admin_areas: ["faturamento"] })
     .eq("id", finance),
+);
+
+// O /admin exige a verificação em duas etapas: cadastra o app autenticador de quem é da equipe
+// e guarda as chaves para os testes gerarem o código (e2e/.mfa.json, fora do git).
+function totp(secret, at = Date.now()) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.replace(/=+$/, "").toUpperCase())
+    bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const bytes = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8)
+    bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
+  const h = createHmac("sha1", Buffer.from(bytes)).update(counter).digest();
+  const o = h[h.length - 1] & 0xf;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+const mfaSecrets = {};
+for (const email of ["admin@teste.local", "financeiro@teste.local"]) {
+  const client = createClient(url, publishable, {
+    auth: { persistSession: false },
+  });
+  must(await client.auth.signInWithPassword({ email, password }));
+  const factor = must(
+    await client.auth.mfa.enroll({ factorType: "totp", friendlyName: "e2e" }),
+  );
+  must(
+    await client.auth.mfa.challengeAndVerify({
+      factorId: factor.id,
+      code: totp(factor.totp.secret),
+    }),
+  );
+  mfaSecrets[email] = factor.totp.secret;
+}
+writeFileSync(
+  new URL("./.mfa.json", import.meta.url),
+  JSON.stringify(mfaSecrets, null, 2),
 );
 
 const plan = must(
