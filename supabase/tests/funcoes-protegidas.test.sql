@@ -18,6 +18,9 @@ select set_eq(
     -- telas do painel e do admin (cada uma confere quem pede)
     'admin_clinic_members', 'admin_clinics', 'admin_team', 'admin_team_set', 'admin_team_remove',
     'admin_sales', 'admin_sales_save', 'admin_set_internal', 'panel_seen',
+    'admin_seller_limits_get', 'admin_seller_limits_all', 'admin_seller_limits_set',
+    'admin_coupon_create', 'admin_coupon_set_status', 'admin_coupons', 'redeem_coupon',
+    'admin_discount_request', 'admin_discount_decide', 'admin_discounts',
     'attendance_inbox', 'clinic_member_emails',
     'conversation_stats', 'funnel_stats', 'potential_contacts'
   ],

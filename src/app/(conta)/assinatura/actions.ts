@@ -20,6 +20,11 @@ import {
   findScheduledResume,
   pickActiveSubscription,
 } from "@/lib/billing/subscription";
+import {
+  afterApprovedPayment,
+  discountedPrice,
+  pendingCouponFor,
+} from "@/lib/billing/discount";
 import { formatDate } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -99,9 +104,23 @@ async function createPendingSubscription(planCode: string) {
   }
 
   const admin = createAdminClient();
+  // Cupom de desconto aplicado antes: vale para este plano? A cobrança já sai com desconto.
+  const coupon = await pendingCouponFor(admin, clinic.id, planCode);
   const { data: sub, error } = await admin
     .from("subscriptions")
-    .insert({ clinic_id: clinic.id, plan_id: plan.id, status: "pending" })
+    .insert({
+      clinic_id: clinic.id,
+      plan_id: plan.id,
+      status: "pending",
+      ...(coupon
+        ? {
+            discount_percent: coupon.percent,
+            discount_months: coupon.months,
+            discount_started_at: new Date().toISOString(),
+            discount_coupon_id: coupon.id,
+          }
+        : {}),
+    })
     .select("id")
     .single();
   if (error) {
@@ -113,7 +132,10 @@ async function createPendingSubscription(planCode: string) {
   return {
     mode,
     user,
-    plan,
+    plan: {
+      ...plan,
+      price_cents: discountedPrice(plan.price_cents, coupon?.percent ?? null),
+    },
     admin,
     subscriptionId: sub.id,
     startDate,
@@ -238,7 +260,7 @@ export async function confirmMockPayment(
   // Lida pelo RLS: só encontra assinaturas da própria clínica.
   const { data: sub } = await ctx.supabase
     .from("subscriptions")
-    .select("id, plans(price_cents)")
+    .select("id, discount_percent, plans(price_cents)")
     .eq("id", subscriptionId)
     .eq("clinic_id", ctx.clinic.id)
     .maybeSingle();
@@ -249,7 +271,10 @@ export async function confirmMockPayment(
     {
       p_subscription_id: sub.id,
       p_provider_payment_id: `mock-${randomUUID()}`,
-      p_amount_cents: sub.plans?.price_cents ?? 0,
+      p_amount_cents: discountedPrice(
+        sub.plans?.price_cents ?? 0,
+        sub.discount_percent,
+      ),
       p_approved: true,
     },
   );
@@ -257,6 +282,7 @@ export async function confirmMockPayment(
     console.error("[assinatura] mock:", error.message);
     return fail("Não foi possível confirmar o pagamento de teste.");
   }
+  await afterApprovedPayment(createAdminClient(), sub.id);
   redirect(`/pagamento?assinatura=${sub.id}`);
 }
 
@@ -368,7 +394,7 @@ export async function changePlan(planCode: unknown): Promise<PlanChangeResult> {
       if (preapproval)
         await updatePreapprovalAmount(
           preapproval,
-          current.price_cents,
+          discountedPrice(current.price_cents, active.discount_percent),
           current.name,
         );
       await admin
@@ -397,7 +423,7 @@ export async function changePlan(planCode: unknown): Promise<PlanChangeResult> {
     if (preapproval)
       await updatePreapprovalAmount(
         preapproval,
-        target.price_cents,
+        discountedPrice(target.price_cents, active.discount_percent),
         target.name,
       );
     await admin
@@ -416,4 +442,49 @@ export async function changePlan(planCode: unknown): Promise<PlanChangeResult> {
       error: "Não foi possível trocar de plano agora. Tente de novo.",
     };
   }
+}
+
+const COUPON_ERRORS: [string, string][] = [
+  ["só a dona", "Só a dona da conta usa cupons."],
+  ["venceu", "Este cupom venceu."],
+  ["número máximo", "Este cupom já foi usado o número máximo de vezes."],
+  ["já usou", "Sua clínica já usou este cupom."],
+  [
+    "assinatura paga",
+    "Sua clínica já tem uma assinatura paga, e o cupom vale só para começar.",
+  ],
+  [
+    "assinatura nova",
+    "Este cupom vale para uma assinatura nova. Para quem já assina, fale com a LumenzIA.",
+  ],
+];
+
+/** Usa um cupom: acesso liberado entra na hora; desconto fica guardado para a assinatura. */
+export async function redeemCoupon(code: unknown): Promise<FormResult> {
+  const parsed = z
+    .string()
+    .trim()
+    .min(3, "Digite o código do cupom.")
+    .max(30, "Código inválido.")
+    .safeParse(code);
+  if (!parsed.success)
+    return fail(parsed.error.issues[0]?.message ?? "Código inválido.");
+  const ctx = await requireOwner();
+  if ("error" in ctx) return ctx.error!;
+  const { data, error } = await ctx.supabase.rpc("redeem_coupon", {
+    p_code: parsed.data,
+  });
+  if (error) {
+    const known = COUPON_ERRORS.find(([k]) => error.message.includes(k));
+    if (!known && !error.message.includes("inválido"))
+      console.error("[assinatura] cupom:", error.message);
+    return fail(known?.[1] ?? "Cupom inválido ou pausado. Confira o código.");
+  }
+  return {
+    ok: true,
+    message:
+      data === "acesso"
+        ? "Cupom aplicado: seu acesso está liberado."
+        : "Cupom aplicado: o desconto aparece nos planos abaixo.",
+  };
 }

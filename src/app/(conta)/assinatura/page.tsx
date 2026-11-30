@@ -6,6 +6,7 @@ import {
   Clock3,
   KeyRound,
   Settings2,
+  TicketPercent,
   TriangleAlert,
 } from "lucide-react";
 import Link from "next/link";
@@ -26,12 +27,16 @@ import {
   pickActiveSubscription,
   type SubscriptionRow,
 } from "@/lib/billing/subscription";
+import { pendingCoupon } from "@/lib/billing/discount";
+import { discountLabel } from "@/lib/billing/price";
 import { getPlans } from "@/lib/data/plans";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDate, formatPrice } from "@/lib/format";
 import { whatsappLink } from "@/lib/site";
 
 import { CancelRenewalButton } from "./cancel-renewal-button";
 import { ChangePlan } from "./change-plan";
+import { CouponBox } from "./coupon-box";
 import { PlanPicker } from "./plan-picker";
 
 export const metadata: Metadata = { title: "Assinatura" };
@@ -51,8 +56,15 @@ async function SubscriptionView({
 }: Pick<PageProps<"/assinatura">, "searchParams">) {
   const params = await searchParams;
   const planParam = typeof params.plano === "string" ? params.plano : null;
+  const couponParam =
+    typeof params.cupom === "string"
+      ? params.cupom.toUpperCase().slice(0, 30)
+      : null;
+  const back = new URLSearchParams();
+  if (planParam) back.set("plano", planParam);
+  if (couponParam) back.set("cupom", couponParam);
   const { supabase, user } = await requireUser(
-    planParam ? `/assinatura?plano=${planParam}` : "/assinatura",
+    back.size ? `/assinatura?${back}` : "/assinatura",
   );
 
   const [clinic, plans] = await Promise.all([
@@ -101,6 +113,35 @@ async function SubscriptionView({
     ? plans.find((p) => p.code === resume.plans?.code)
     : undefined;
   const isOwner = clinic.role === "owner";
+
+  // Cupons: o de desconto já aplicado (esperando a assinatura) e o sugerido pelo link do cadastro.
+  const admin = createAdminClient();
+  const [coupon, redeemed] = isOwner
+    ? await Promise.all([
+        pendingCoupon(admin, clinic.id),
+        admin
+          .from("coupon_redemptions")
+          .select("id", { count: "exact", head: true })
+          .eq("clinic_id", clinic.id),
+      ])
+    : [null, null];
+  const signupCoupon =
+    typeof user.user_metadata?.coupon_code === "string"
+      ? user.user_metadata.coupon_code
+      : null;
+  const suggestedCoupon =
+    couponParam ?? (redeemed?.count ? null : signupCoupon);
+  const paidActive = Boolean(
+    active && !active.is_grant && active.status !== "cancelled",
+  );
+  const showCouponBox = Boolean(isOwner && mode && !paidActive && !coupon);
+  const discount = coupon
+    ? {
+        percent: coupon.percent,
+        months: coupon.months,
+        planCodes: coupon.planCodes,
+      }
+    : null;
   const canChangePlan =
     mode &&
     isOwner &&
@@ -142,6 +183,33 @@ async function SubscriptionView({
         </Notice>
       )}
 
+      {coupon && (
+        <Notice
+          icon={<TicketPercent className="size-5 text-primary" />}
+          title={`Cupom ${coupon.code} aplicado`}
+        >
+          Desconto de {discountLabel(coupon.percent, coupon.months)}
+          {coupon.planCodes
+            ? ` nos planos ${plans
+                .filter((p) => coupon.planCodes!.includes(p.code))
+                .map((p) => p.name)
+                .join(", ")}`
+            : ""}
+          . O valor com desconto já aparece nos planos abaixo.
+        </Notice>
+      )}
+      {showCouponBox && <CouponBox initialCode={suggestedCoupon} />}
+      {active?.discount_percent && !active.is_grant ? (
+        <Notice
+          icon={<TicketPercent className="size-5 text-primary" />}
+          title="Você tem um desconto"
+        >
+          {discountLabel(active.discount_percent, active.discount_months)}
+          {active.discount_months
+            ? ", contando a partir da cobrança seguinte ao desconto. Depois, a assinatura volta ao valor normal do plano."
+            : "."}
+        </Notice>
+      ) : null}
       {active && (
         <ActiveSubscription
           sub={active}
@@ -180,6 +248,7 @@ async function SubscriptionView({
             testMode={mode === "mock"}
             cardPublicKey={mode === "mercadopago" ? getMpPublicKey() : null}
             payerEmail={user.email ?? ""}
+            discount={discount}
             disabledReason={
               isOwner ? null : "Só a dona da conta pode assinar um plano."
             }
@@ -221,6 +290,7 @@ async function SubscriptionView({
               testMode={mode === "mock"}
               cardPublicKey={mode === "mercadopago" ? getMpPublicKey() : null}
               payerEmail={user.email ?? ""}
+              discount={discount}
               disabledReason={null}
             />
           </div>
@@ -257,6 +327,7 @@ async function SubscriptionView({
               testMode={mode === "mock"}
               cardPublicKey={mode === "mercadopago" ? getMpPublicKey() : null}
               payerEmail={user.email ?? ""}
+              discount={discount}
               disabledReason={
                 isOwner ? null : "Só a dona da conta pode assinar um plano."
               }

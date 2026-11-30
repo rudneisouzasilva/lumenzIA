@@ -1,9 +1,17 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Crown, Handshake, Loader2, Pencil, UserPlus } from "lucide-react";
+import {
+  Crown,
+  Handshake,
+  Loader2,
+  Pencil,
+  TicketPercent,
+  UserPlus,
+} from "lucide-react";
 import { toast } from "sonner";
 
+import { setSellerLimits } from "@/app/(admin)/admin/cupons/actions";
 import {
   removeTeamMember,
   saveTeamMember,
@@ -29,6 +37,13 @@ export type TeamMember = {
   isMe: boolean;
   pending: boolean;
   lastSignIn: string | null;
+  /** Margem de desconto (só para quem tem a aba Vendas). */
+  limits: {
+    maxPercent: number;
+    maxMonths: number;
+    maxGrantDays: number;
+    maxActiveCoupons: number;
+  } | null;
 };
 
 const date = (iso: string) =>
@@ -313,6 +328,105 @@ function MemberRow({ member: m }: { member: TeamMember }) {
           ))}
         </div>
       )}
+      {!m.isOwner && m.limits && (m.areas ?? []).includes("vendas") && (
+        <MarginEditor userId={m.id} limits={m.limits} />
+      )}
     </li>
+  );
+}
+
+/** Margem do vendedor: até onde dá desconto ou dias sem pedir aprovação. */
+function MarginEditor({
+  userId,
+  limits,
+}: {
+  userId: string;
+  limits: NonNullable<TeamMember["limits"]>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState({
+    maxPercent: String(limits.maxPercent),
+    maxMonths: String(limits.maxMonths),
+    maxGrantDays: String(limits.maxGrantDays),
+    maxActiveCoupons: String(limits.maxActiveCoupons),
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const summary = `Margem: até ${limits.maxPercent}% por ${limits.maxMonths} ${limits.maxMonths === 1 ? "mês" : "meses"}, ${limits.maxGrantDays} dias liberados, ${limits.maxActiveCoupons} cupons ativos.`;
+
+  if (!open)
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <TicketPercent className="size-4 text-primary" />
+        {summary}
+        <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
+          Mudar margem
+        </Button>
+      </div>
+    );
+
+  const fields: { key: keyof typeof v; label: string; max: number }[] = [
+    { key: "maxPercent", label: "Desconto máximo (%)", max: 100 },
+    { key: "maxMonths", label: "Por até quantos meses", max: 36 },
+    { key: "maxGrantDays", label: "Dias grátis por vez", max: 365 },
+    {
+      key: "maxActiveCoupons",
+      label: "Cupons ativos ao mesmo tempo",
+      max: 100,
+    },
+  ];
+
+  return (
+    <div className="grid gap-4 rounded-xl border p-4">
+      <p className="text-sm text-muted-foreground">
+        Dentro da margem, o desconto ou cupom vale na hora. Acima dela, vira um
+        pedido que você aprova em Cupons. Desconto “enquanto assinar” sempre
+        pede aprovação.
+      </p>
+      <div className="grid gap-4 sm:grid-cols-4">
+        {fields.map((f) => (
+          <div key={f.key} className="grid gap-1.5">
+            <Label htmlFor={`${f.key}-${userId}`}>{f.label}</Label>
+            <Input
+              id={`${f.key}-${userId}`}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={f.max}
+              value={v[f.key]}
+              onChange={(e) => setV({ ...v, [f.key]: e.target.value })}
+            />
+          </div>
+        ))}
+      </div>
+      <FieldError message={error ?? undefined} />
+      <div className="flex justify-end gap-2">
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          onClick={() => setOpen(false)}
+        >
+          Cancelar
+        </Button>
+        <Button
+          size="sm"
+          disabled={pending}
+          onClick={() =>
+            startTransition(async () => {
+              setError(null);
+              const r = await setSellerLimits({ userId, ...v });
+              if (!r.ok) return setError(r.error);
+              toast.success("Margem salva.");
+              setOpen(false);
+            })
+          }
+        >
+          {pending && <Loader2 className="animate-spin" />}
+          Salvar margem
+        </Button>
+      </div>
+    </div>
   );
 }

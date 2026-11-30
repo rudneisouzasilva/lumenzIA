@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { WhatsappFeesNote } from "@/components/site/whatsapp-fees";
 import { Button } from "@/components/ui/button";
 import type { Plan } from "@/lib/data/plans";
+import { discountedPrice, discountLabel } from "@/lib/billing/price";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,7 @@ export function PlanPicker({
   disabledReason,
   cardPublicKey,
   payerEmail,
+  discount = null,
 }: {
   plans: Plan[];
   initialCode: string | null;
@@ -29,7 +31,19 @@ export function PlanPicker({
   /** Com a Public Key do Mercado Pago, o cartão é digitado aqui, sem conta no Mercado Pago. */
   cardPublicKey: string | null;
   payerEmail: string;
+  /** Cupom de desconto aplicado: o preço com desconto aparece nos planos em que vale. */
+  discount?: {
+    percent: number;
+    months: number | null;
+    planCodes: string[] | null;
+  } | null;
 }) {
+  const percentFor = (code: string) =>
+    discount && (!discount.planCodes || discount.planCodes.includes(code))
+      ? discount.percent
+      : null;
+  const priceOf = (p: Plan) =>
+    discountedPrice(p.priceCents, percentFor(p.code));
   const [selected, setSelected] = useState(
     plans.find((p) => p.code === initialCode)?.code ??
       plans.find((p) => p.highlight)?.code ??
@@ -38,6 +52,7 @@ export function PlanPicker({
   const [pending, startTransition] = useTransition();
   const [cardOpen, setCardOpen] = useState(false);
   const plan = plans.find((p) => p.code === selected);
+  const planPrice = plan ? priceOf(plan) : 0;
 
   const checkout = () => {
     if (!plan) return;
@@ -66,7 +81,7 @@ export function PlanPicker({
               type="button"
               role="radio"
               aria-checked={isSelected}
-              aria-label={`${p.name}, ${formatPrice(p.priceCents)} por mês, até ${p.messageQuota.toLocaleString("pt-BR")} mensagens`}
+              aria-label={`${p.name}, ${formatPrice(priceOf(p))} por mês, até ${p.messageQuota.toLocaleString("pt-BR")} mensagens`}
               onClick={() => setSelected(p.code)}
               className={cn(
                 "relative flex flex-col rounded-2xl border bg-card p-6 text-left shadow-sm transition-all duration-300 outline-none hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/50",
@@ -100,11 +115,21 @@ export function PlanPicker({
                 </span>
               )}
               <span className="mt-4 flex items-baseline gap-1">
+                {priceOf(p) !== p.priceCents && (
+                  <span className="text-sm text-muted-foreground line-through">
+                    {formatPrice(p.priceCents)}
+                  </span>
+                )}
                 <span className="font-display text-3xl font-semibold tracking-tight">
-                  {formatPrice(p.priceCents)}
+                  {formatPrice(priceOf(p))}
                 </span>
                 <span className="text-sm text-muted-foreground">/mês</span>
               </span>
+              {percentFor(p.code) && (
+                <span className="mt-1 text-xs font-medium text-primary">
+                  Cupom: {discountLabel(percentFor(p.code)!, discount!.months)}
+                </span>
+              )}
               <span className="mt-1 text-sm text-muted-foreground">
                 Até {p.messageQuota.toLocaleString("pt-BR")} mensagens da IA por
                 mês
@@ -151,7 +176,7 @@ export function PlanPicker({
         >
           {pending && <Loader2 className="animate-spin" />}
           {plan
-            ? `Assinar ${plan.name} por ${formatPrice(plan.priceCents)}/mês`
+            ? `Assinar ${plan.name} por ${formatPrice(planPrice)}/mês`
             : "Escolha um plano"}
         </Button>
       </div>
@@ -161,7 +186,7 @@ export function PlanPicker({
           open={cardOpen}
           onOpenChange={setCardOpen}
           publicKey={cardPublicKey}
-          plan={plan}
+          plan={{ ...plan, priceCents: planPrice }}
           payerEmail={payerEmail}
         />
       )}

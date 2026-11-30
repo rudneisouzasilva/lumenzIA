@@ -9,6 +9,7 @@ import {
   refundPayment,
   isValidWebhookSignature,
 } from "@/lib/billing/mercadopago";
+import { afterApprovedPayment } from "@/lib/billing/discount";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -154,7 +155,11 @@ async function applyAuthorizedPayment(authorizedPaymentId: string) {
     await cancelReplacedCharges(admin, sub.replaced_by);
     return;
   }
-  if (approved) await cancelReplacedCharges(admin, sub.id);
+  if (approved) {
+    await cancelReplacedCharges(admin, sub.id);
+    // Cupom usado, vendedor da venda e fim do desconto por tempo.
+    await afterApprovedPayment(admin, sub.id);
+  }
 }
 
 /**

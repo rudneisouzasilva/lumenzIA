@@ -18,7 +18,7 @@ export default function AdminTeamPage() {
       <PageHeader
         icon={UserCog}
         title="Quem acessa o admin"
-        description="Dê acesso ao painel da equipe para outras pessoas e escolha quais abas cada uma pode abrir. Quem não tem a aba não vê no menu nem consegue abrir pelo endereço: o próprio banco de dados barra. Só você mexe nesta tela."
+        description="Dê acesso ao painel da equipe para outras pessoas, escolha quais abas cada uma pode abrir e, para vendedores, até onde podem dar desconto sem pedir sua aprovação. Quem não tem a aba não vê no menu nem consegue abrir pelo endereço: o próprio banco de dados barra. Só você mexe nesta tela."
       />
       <Suspense fallback={<PanelSkeleton />}>
         <Team />
@@ -29,8 +29,23 @@ export default function AdminTeamPage() {
 
 async function Team() {
   const { supabase, user } = await getAdminContext("equipe");
-  const { data, error } = await supabase.rpc("admin_team");
+  const [{ data, error }, limitsRes] = await Promise.all([
+    supabase.rpc("admin_team"),
+    supabase.rpc("admin_seller_limits_all"),
+  ]);
   if (error) throw new Error(error.message);
+  if (limitsRes.error) throw new Error(limitsRes.error.message);
+  const limitsOf = new Map(
+    (limitsRes.data ?? []).map((l) => [
+      l.user_id,
+      {
+        maxPercent: l.max_percent,
+        maxMonths: l.max_months,
+        maxGrantDays: l.max_grant_days,
+        maxActiveCoupons: l.max_active_coupons,
+      },
+    ]),
+  );
 
   const members: TeamMember[] = (data ?? []).map((m) => ({
     id: m.user_id,
@@ -41,6 +56,7 @@ async function Team() {
     isMe: m.user_id === user.id,
     pending: m.invited_pending,
     lastSignIn: m.last_sign_in_at,
+    limits: limitsOf.get(m.user_id) ?? null,
   }));
 
   return (
