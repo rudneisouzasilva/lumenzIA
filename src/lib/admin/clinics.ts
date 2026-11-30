@@ -24,3 +24,17 @@ export function accessStatus(
   if (grace > now) return "tolerancia";
   return "vencida";
 }
+
+/** Canais e agenda de cada clínica (fora do admin_clinics), para ver o que ela ainda não usa. */
+export type ClinicChannels = {
+  /** "@conta" do Instagram conectado; null = não conectado. */
+  instagram: string | null;
+  /** Agenda conectada ("Google Agenda" ou "Clínica Experts"); null = nenhuma. */
+  agenda: string | null;
+  /** A assistente está usando a agenda para ver horários e marcar. */
+  agendaEnabled: boolean;
+};
+
+export type ClientRow = AdminClinicRow & {
+  access: AccessStatus;
+} & ClinicChannels;

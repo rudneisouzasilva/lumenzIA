@@ -17,6 +17,7 @@ import {
   WhatsappTechForm,
 } from "@/components/admin/clinic-forms";
 import { PanelCard, PanelSkeleton } from "@/components/painel/page";
+import { cn } from "@/lib/utils";
 import { getAdminContext } from "@/lib/admin/context";
 import {
   pickActiveSubscription,
@@ -73,6 +74,9 @@ async function Clinic({
     convRes,
     elsewhereRes,
     noteRes,
+    instagramRes,
+    googleRes,
+    ceRes,
   ] = await Promise.all([
     supabase.from("clinics").select("*").eq("id", id).maybeSingle(),
     supabase.from("integrations").select("*").eq("clinic_id", id).maybeSingle(),
@@ -103,6 +107,21 @@ async function Clinic({
       .select("note, updated_at")
       .eq("clinic_id", id)
       .maybeSingle(),
+    supabase
+      .from("instagram_accounts")
+      .select("username, status, connected_at")
+      .eq("clinic_id", id)
+      .maybeSingle(),
+    supabase
+      .from("google_accounts")
+      .select("email, status")
+      .eq("clinic_id", id)
+      .eq("status", "ativo"),
+    supabase
+      .from("clinica_experts_accounts")
+      .select("status, connected_at")
+      .eq("clinic_id", id)
+      .maybeSingle(),
   ]);
   for (const r of [
     clinicRes,
@@ -113,6 +132,9 @@ async function Clinic({
     secretsRes,
     elsewhereRes,
     noteRes,
+    instagramRes,
+    googleRes,
+    ceRes,
   ]) {
     if (r.error) throw new Error(r.error.message);
   }
@@ -130,6 +152,18 @@ async function Clinic({
   const inOtherClinic = new Set(elsewhereRes.data!.map((m) => m.user_id));
 
   const note = noteRes.data;
+  const instagram =
+    instagramRes.data?.status === "ativo" ? instagramRes.data : null;
+  const googleEmails = googleRes.data!.map((g) => g.email).filter(Boolean);
+  const agenda =
+    googleRes.data!.length > 0
+      ? `Google Agenda${googleEmails.length ? ` (${googleEmails.join(", ")})` : ""}`
+      : ceRes.data?.status === "ativo"
+        ? "Clínica Experts"
+        : (integration?.mode === "webhook" && integration.webhook_url) ||
+            (integration?.mode === "custom" && integration.actions_config)
+          ? `Agenda sob medida${integration.provider_name ? ` (${integration.provider_name})` : ""}`
+          : null;
   const overview = (
     <div className="grid gap-6 lg:grid-cols-2">
       <PanelCard title="Nota interna" className="lg:col-span-2">
@@ -186,9 +220,10 @@ async function Clinic({
         )}
       </PanelCard>
 
-      <PanelCard title="WhatsApp e assistente">
+      <PanelCard title="Canais, agenda e assistente">
         <div className="flex items-start justify-between gap-4">
           <div className="text-sm">
+            <p className="text-muted-foreground">WhatsApp</p>
             <p className="font-medium">
               {connected
                 ? (clinic.whatsapp_display_phone ??
@@ -221,13 +256,34 @@ async function Clinic({
           {secrets.whatsapp_app_secret && (
             <li>Conectado pelo app da própria clínica</li>
           )}
-          <li>
-            Agenda:{" "}
-            {integration?.enabled
-              ? `ligada (${integration.provider_name || integration.mode})`
-              : "desligada"}
-          </li>
         </ul>
+        <dl className="mt-4 space-y-2 border-t pt-4 text-sm">
+          <div>
+            <dt className="text-muted-foreground">Instagram</dt>
+            <dd
+              className={cn(!instagram && "text-amber-700 dark:text-amber-300")}
+            >
+              {instagram
+                ? `${instagram.username ? `@${instagram.username}` : "Conectado"} · conectado em ${formatDateTime(instagram.connected_at)}`
+                : "Não conectado. A clínica conecta pelo menu Instagram do painel."}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Agenda</dt>
+            <dd
+              className={cn(
+                !(agenda && integration?.enabled) &&
+                  "text-amber-700 dark:text-amber-300",
+              )}
+            >
+              {!agenda
+                ? "Não conectada. A clínica conecta pelo menu Agenda do painel."
+                : integration?.enabled
+                  ? `${agenda} · a assistente usa para ver horários e marcar`
+                  : `${agenda} · conectada, mas a assistente não está usando`}
+            </dd>
+          </div>
+        </dl>
         {connected && (
           <div className="mt-4">
             <AdminDisconnectButton clinicId={clinic.id} />
@@ -321,6 +377,12 @@ async function Clinic({
         }
         templates={
           <PanelCard>
+            <LegacyNote>
+              Reserva do tempo em que a equipe configurava os modelos à mão.
+              Hoje a clínica cria os dela em Mensagens prontas, e eles têm
+              prioridade. Use aqui só se um lembrete ou aviso precisar de um
+              modelo aprovado fora do painel.
+            </LegacyNote>
             <TemplatesForm
               clinicId={clinic.id}
               initial={{
@@ -333,6 +395,11 @@ async function Clinic({
         }
         agenda={
           <PanelCard>
+            <LegacyNote>
+              Para um sistema de agenda que não tem conexão pronta no painel,
+              ligado por webhook ou API pela equipe. Google Agenda e Clínica
+              Experts a própria clínica conecta no menu Agenda do painel.
+            </LegacyNote>
             <AgendaForm
               clinicId={clinic.id}
               apiKeyStored={Boolean(secrets.agenda_api_key)}
@@ -381,5 +448,14 @@ function Item({
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-0.5">{children}</dd>
     </div>
+  );
+}
+
+/** Explica, no topo das abas antigas, quando ainda vale usar a configuração manual. */
+function LegacyNote({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="mb-5 rounded-xl bg-muted/60 p-3 text-sm text-muted-foreground">
+      {children}
+    </p>
   );
 }
