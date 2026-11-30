@@ -36,6 +36,7 @@ const PANEL = [
   "funil",
   "horarios",
   "instagram",
+  "links",
   "mensagens",
   "motivos",
   "oportunidades",

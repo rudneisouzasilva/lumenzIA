@@ -394,6 +394,45 @@ export type Database = {
           },
         ];
       };
+      clinic_links: {
+        Row: {
+          clinic_id: string;
+          created_at: string;
+          description: string;
+          id: string;
+          name: string;
+          sort_order: number;
+          url: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          clinic_id: string;
+          created_at?: string;
+          description?: string;
+          id?: string;
+          name: string;
+          sort_order?: number;
+          url: string;
+        };
+        Update: {
+          clinic_id?: string;
+          created_at?: string;
+          description?: string;
+          id?: string;
+          name?: string;
+          sort_order?: number;
+          url?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "clinic_links_clinic_id_fkey";
+            columns: ["clinic_id"];
+            isOneToOne: false;
+            referencedRelation: "clinics";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       clinic_members: {
         Row: {
           clinic_id: string;
@@ -530,6 +569,9 @@ export type Database = {
       };
       clinics: {
         Row: {
+          link_limit: number;
+          photo_limit: number;
+          video_limit: number;
           assistant_name: string;
           behavior_rules: string;
           booking_fields: Json;
@@ -579,6 +621,9 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          link_limit?: number;
+          photo_limit?: number;
+          video_limit?: number;
           assistant_name?: string;
           behavior_rules?: string;
           booking_fields?: Json;
@@ -627,6 +672,9 @@ export type Database = {
           birthday_message?: string;
         };
         Update: {
+          link_limit?: number;
+          photo_limit?: number;
+          video_limit?: number;
           assistant_name?: string;
           behavior_rules?: string;
           booking_fields?: Json;
@@ -1169,6 +1217,7 @@ export type Database = {
           created_at: string;
           description: string;
           id: string;
+          kind: string;
           original_name: string;
           storage_path: string;
         };
@@ -1179,6 +1228,7 @@ export type Database = {
           created_at?: string;
           description: string;
           id?: string;
+          kind?: string;
           original_name?: string;
           storage_path: string;
         };
@@ -1188,6 +1238,7 @@ export type Database = {
           created_at?: string;
           description?: string;
           id?: string;
+          kind?: string;
           original_name?: string;
           storage_path?: string;
         };

@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import {
+  Film,
   ImagePlus,
   Images,
   Loader2,
@@ -21,12 +22,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { MAX_IMAGES } from "@/lib/painel/validation";
+import type { MediaLimits } from "@/lib/painel/media-limits";
+import { MAX_VIDEO_BYTES } from "@/lib/painel/validation";
 import { createClient } from "@/lib/supabase/client";
 import { IMAGES_BUCKET as BUCKET, publicImageUrl } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
+const VIDEO_TYPE = "video/mp4";
 const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
 const MAX_SIDE = 1600;
 
@@ -35,10 +38,14 @@ export type Photo = {
   storage_path: string;
   description: string;
   album: string;
+  kind: string;
 };
+
+type Kind = "foto" | "video";
 
 type Pending = {
   key: string;
+  kind: Kind;
   file: File;
   preview: string;
   description: string;
@@ -71,42 +78,75 @@ async function toJpeg(file: File): Promise<Blob> {
 export function PhotoManager({
   clinicId,
   initialPhotos,
+  limits,
 }: {
   clinicId: string;
   initialPhotos: Photo[];
+  limits: Pick<MediaLimits, "photo" | "video">;
 }) {
   const [photos, setPhotos] = useState(initialPhotos);
   const [pending, setPending] = useState<Pending[]>([]);
-  const room = MAX_IMAGES - photos.length;
-  const full = room <= 0;
-  const albums = [...new Set(photos.map((p) => p.album).filter(Boolean))];
+  const count = (kind: Kind, list: { kind: string }[]) =>
+    list.filter((p) => (p.kind === "video" ? "video" : "foto") === kind).length;
+  const photoCount = count("foto", photos);
+  const videoCount = count("video", photos);
+  const room = (kind: Kind) =>
+    (kind === "video" ? limits.video : limits.photo) -
+    count(kind, photos) -
+    count(kind, pending);
+  const full = room("foto") <= 0 && room("video") <= 0;
+  const albums = [
+    ...new Set(
+      photos
+        .filter((p) => p.kind !== "video")
+        .map((p) => p.album)
+        .filter(Boolean),
+    ),
+  ];
 
   const pick = (files: File[]) => {
     const valid: Pending[] = [];
+    const space = { foto: room("foto"), video: room("video") };
     for (const file of files) {
-      if (!ACCEPTED.includes(file.type)) {
-        toast.error(`${file.name}: use JPG, PNG ou WebP.`);
+      const kind: Kind | null = ACCEPTED.includes(file.type)
+        ? "foto"
+        : file.type === VIDEO_TYPE
+          ? "video"
+          : null;
+      if (!kind) {
+        toast.error(
+          file.type.startsWith("video/")
+            ? `${file.name}: o vídeo precisa ser MP4 (é o formato que toca no WhatsApp e no Instagram).`
+            : `${file.name}: use foto JPG, PNG ou WebP, ou vídeo MP4.`,
+        );
         continue;
       }
-      if (file.size > MAX_SOURCE_BYTES) {
+      if (kind === "foto" && file.size > MAX_SOURCE_BYTES) {
         toast.error(`${file.name}: foto muito grande (até 20 MB).`);
         continue;
       }
+      if (kind === "video" && file.size > MAX_VIDEO_BYTES) {
+        toast.error(
+          `${file.name}: vídeo muito grande (até 16 MB, o limite do WhatsApp). Para vídeos maiores, poste no Instagram ou no YouTube e cadastre o link em Links.`,
+        );
+        continue;
+      }
+      if (space[kind] <= 0) {
+        toast.error(
+          kind === "video"
+            ? `${file.name}: sua clínica pode ter até ${limits.video} ${limits.video === 1 ? "vídeo" : "vídeos"}.`
+            : `${file.name}: sua clínica pode ter até ${limits.photo} fotos.`,
+        );
+        continue;
+      }
+      space[kind]--;
       valid.push({
         key: crypto.randomUUID(),
+        kind,
         file,
         preview: URL.createObjectURL(file),
         description: "",
       });
-    }
-    const space = room - pending.length;
-    if (valid.length > space) {
-      toast.error(
-        `Você pode ter até ${MAX_IMAGES} fotos: ${Math.max(space, 0)} cabem agora.`,
-      );
-      valid
-        .splice(Math.max(space, 0))
-        .forEach((p) => URL.revokeObjectURL(p.preview));
     }
     if (valid.length) setPending((p) => [...p, ...valid]);
   };
@@ -144,9 +184,10 @@ export function PhotoManager({
 
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>
-          {photos.length} de {MAX_IMAGES} fotos
+          {photoCount} de {limits.photo} fotos
           {albums.length > 0 &&
             ` · ${albums.length} ${albums.length === 1 ? "álbum" : "álbuns"}`}
+          {` · ${videoCount} de ${limits.video} ${limits.video === 1 ? "vídeo" : "vídeos"}`}
         </span>
       </div>
 
@@ -191,7 +232,7 @@ function FileInput({
       ref={inputRef}
       type="file"
       multiple
-      accept={ACCEPTED.join(",")}
+      accept={[...ACCEPTED, VIDEO_TYPE].join(",")}
       className="hidden"
       onChange={(e) => {
         onFiles([...(e.target.files ?? [])]);
@@ -244,12 +285,13 @@ function Dropzone({
         </motion.span>
         <span className="mt-4 font-medium">
           {disabled
-            ? `Você chegou ao limite de ${MAX_IMAGES} fotos`
-            : "Arraste as fotos aqui ou clique para escolher"}
+            ? "Você chegou ao limite de fotos e vídeos da sua clínica"
+            : "Arraste fotos e vídeos aqui ou clique para escolher"}
         </span>
         <span className="mt-1 text-sm text-muted-foreground">
-          Pode escolher várias de uma vez. JPG, PNG ou WebP; reduzimos o tamanho
-          sozinhos.
+          Pode escolher vários de uma vez. Fotos em JPG, PNG ou WebP (reduzimos
+          o tamanho sozinhos). Vídeos em MP4 de até 16 MB, cerca de 1 a 2
+          minutos.
         </span>
       </button>
       <FileInput inputRef={input} onFiles={onFiles} />
@@ -294,12 +336,14 @@ function UploadForm({
       let sent = 0;
       for (const item of items) {
         try {
-          const blob = await toJpeg(item.file);
-          const path = `${clinicId}/${crypto.randomUUID()}.jpg`;
+          const video = item.kind === "video";
+          // Vídeo vai como veio (MP4); foto é reduzida e vira JPEG.
+          const blob = video ? item.file : await toJpeg(item.file);
+          const path = `${clinicId}/${crypto.randomUUID()}.${video ? "mp4" : "jpg"}`;
           const { error } = await createClient()
             .storage.from(BUCKET)
             .upload(path, blob, {
-              contentType: "image/jpeg",
+              contentType: video ? VIDEO_TYPE : "image/jpeg",
               cacheControl: "31536000",
             });
           if (error) throw error;
@@ -308,7 +352,8 @@ function UploadForm({
             storagePath: path,
             originalName: item.file.name,
             description: item.description,
-            album,
+            album: video ? "" : album,
+            kind: item.kind,
           });
           if (!result.ok) {
             toast.error(`${item.file.name}: ${result.error}`);
@@ -323,7 +368,7 @@ function UploadForm({
       }
       if (sent) {
         toast.success(
-          sent === 1 ? "Foto adicionada." : `${sent} fotos adicionadas.`,
+          sent === 1 ? "Arquivo adicionado." : `${sent} arquivos adicionados.`,
         );
       }
     });
@@ -360,13 +405,14 @@ function UploadForm({
           disabled={pending}
         >
           <ImagePlus />
-          Mais fotos
+          Mais arquivos
         </Button>
         <FileInput inputRef={more} onFiles={onAddMore} />
       </div>
       <p className="text-xs text-muted-foreground">
         Fotos do mesmo álbum vão juntas: quando a assistente escolhe uma, ela
-        envia todas as do álbum. Sem álbum, cada foto é enviada sozinha.
+        envia todas as do álbum. Sem álbum, cada foto é enviada sozinha. Vídeos
+        vão sempre sozinhos.
       </p>
 
       <ul className="grid gap-3">
@@ -375,18 +421,31 @@ function UploadForm({
             key={item.key}
             className="grid gap-3 rounded-xl border p-3 sm:grid-cols-[7rem_1fr_auto]"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:) */}
-            <img
-              src={item.preview}
-              alt={`Prévia de ${item.file.name}`}
-              className="aspect-square w-28 rounded-lg object-cover"
-            />
+            {item.kind === "video" ? (
+              <video
+                src={item.preview}
+                muted
+                playsInline
+                preload="metadata"
+                aria-label={`Prévia de ${item.file.name}`}
+                className="aspect-square w-28 rounded-lg bg-black object-cover"
+              />
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:) */
+              <img
+                src={item.preview}
+                alt={`Prévia de ${item.file.name}`}
+                className="aspect-square w-28 rounded-lg object-cover"
+              />
+            )}
             <div className="grid gap-1.5">
               <label
                 htmlFor={`photo-description-${item.key}`}
                 className="text-sm font-medium"
               >
-                Quando a assistente deve enviar esta foto?
+                {item.kind === "video"
+                  ? "Quando a assistente deve enviar este vídeo?"
+                  : "Quando a assistente deve enviar esta foto?"}
               </label>
               <Textarea
                 id={`photo-description-${item.key}`}
@@ -425,8 +484,8 @@ function UploadForm({
         {missing > 0 && (
           <span className="mr-auto text-xs text-muted-foreground">
             {missing === 1
-              ? "Falta a descrição de 1 foto."
-              : `Falta a descrição de ${missing} fotos.`}
+              ? "Falta 1 descrição."
+              : `Faltam ${missing} descrições.`}
           </span>
         )}
         <Button variant="ghost" onClick={onCancel} disabled={pending}>
@@ -437,8 +496,10 @@ function UploadForm({
           {pending
             ? "Enviando…"
             : items.length === 1
-              ? "Adicionar foto"
-              : `Adicionar ${items.length} fotos`}
+              ? items[0].kind === "video"
+                ? "Adicionar vídeo"
+                : "Adicionar foto"
+              : `Adicionar ${items.length} arquivos`}
         </Button>
       </div>
     </motion.div>
@@ -461,6 +522,7 @@ function PhotoCard({
   const [text, setText] = useState(photo.description);
   const [album, setAlbum] = useState(photo.album);
   const [pending, startTransition] = useTransition();
+  const isVideo = photo.kind === "video";
 
   const save = () =>
     startTransition(async () => {
@@ -495,20 +557,33 @@ function PhotoCard({
       className="group overflow-hidden rounded-2xl border bg-card shadow-xs"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-        {/* eslint-disable-next-line @next/next/no-img-element -- já reduzida no envio, servida pelo Storage */}
-        <img
-          src={publicImageUrl(photo.storage_path)}
-          alt={photo.description}
-          loading="lazy"
-          className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
+        {isVideo ? (
+          <video
+            src={publicImageUrl(photo.storage_path)}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={photo.description}
+            className="size-full bg-black object-contain"
+          />
+        ) : (
+          /* eslint-disable-next-line @next/next/no-img-element -- já reduzida no envio, servida pelo Storage */
+          <img
+            src={publicImageUrl(photo.storage_path)}
+            alt={photo.description}
+            loading="lazy"
+            className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        )}
         {!editing && (
           <div className="absolute top-2 right-2 flex gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
             <Button
               size="icon"
               variant="secondary"
               className="size-8 shadow"
-              aria-label="Editar descrição e álbum"
+              aria-label={
+                isVideo ? "Editar descrição" : "Editar descrição e álbum"
+              }
               onClick={() => setEditing(true)}
             >
               <Pencil />
@@ -517,7 +592,7 @@ function PhotoCard({
               size="icon"
               variant="secondary"
               className="size-8 shadow hover:text-destructive"
-              aria-label="Excluir foto"
+              aria-label={isVideo ? "Excluir vídeo" : "Excluir foto"}
               onClick={() => setConfirming(true)}
             >
               <Trash2 />
@@ -533,10 +608,13 @@ function PhotoCard({
               maxLength={500}
               autoFocus
               onChange={(e) => setText(e.target.value)}
-              aria-label="Quando enviar esta foto"
+              aria-label={
+                isVideo ? "Quando enviar este vídeo" : "Quando enviar esta foto"
+              }
               className="min-h-20 text-sm"
             />
             <Input
+              hidden={isVideo}
               value={album}
               maxLength={60}
               list={`albums-${photo.id}`}
@@ -574,7 +652,9 @@ function PhotoCard({
           </div>
         ) : confirming ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm">Excluir esta foto?</span>
+            <span className="text-sm">
+              {isVideo ? "Excluir este vídeo?" : "Excluir esta foto?"}
+            </span>
             <div className="flex gap-1">
               <Button
                 size="sm"
@@ -596,6 +676,12 @@ function PhotoCard({
           </div>
         ) : (
           <>
+            {isVideo && (
+              <p className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                <Film className="size-3" />
+                Vídeo
+              </p>
+            )}
             {photo.album && (
               <p className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                 <Images className="size-3" />

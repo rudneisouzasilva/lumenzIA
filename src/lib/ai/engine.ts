@@ -29,7 +29,12 @@ import {
 import { callCloseTool, type ClosingMode } from "./closing";
 import { checkEvaluation } from "./evaluation";
 import { knownFieldNames, preparePatientData } from "./patient-data";
-import { buildSystemPrompt, parseReply, type AssistantContext } from "./prompt";
+import {
+  allowedUrls,
+  buildSystemPrompt,
+  parseReply,
+  type AssistantContext,
+} from "./prompt";
 import { fixWeekdays } from "./weekday-guard";
 import {
   AiError,
@@ -88,6 +93,7 @@ export async function loadAssistantContext(
     faqs,
     questions,
     images,
+    links,
     services,
     professionals,
     integration,
@@ -95,7 +101,7 @@ export async function loadAssistantContext(
     supabase
       .from("clinics")
       .select(
-        "name, assistant_name, tone, business_info, past_conversations, behavior_rules, work_days, work_hours_start, work_hours_end, works_on_holidays, extra_closed_dates, require_evaluation, evaluation_validity_days, booking_fields",
+        "name, assistant_name, tone, business_info, past_conversations, behavior_rules, work_days, work_hours_start, work_hours_end, works_on_holidays, extra_closed_dates, require_evaluation, evaluation_validity_days, booking_fields, google_review_url",
       )
       .eq("id", clinicId)
       .single()
@@ -116,9 +122,16 @@ export async function loadAssistantContext(
       .throwOnError(),
     supabase
       .from("images")
-      .select("id, storage_path, description, album")
+      .select("id, storage_path, description, album, kind")
       .eq("clinic_id", clinicId)
       .order("created_at")
+      .order("id")
+      .throwOnError(),
+    supabase
+      .from("clinic_links")
+      .select("name, url, description")
+      .eq("clinic_id", clinicId)
+      .order("sort_order")
       .order("id")
       .throwOnError(),
     supabase
@@ -148,6 +161,7 @@ export async function loadAssistantContext(
     faqs: faqs.data,
     questions: questions.data,
     images: images.data,
+    links: links.data,
     // Cada procedimento leva o nome da avaliação que vale para ele (null = qualquer avaliação).
     services: services.data.map(({ required_evaluation_id, ...s }) => ({
       ...s,
@@ -468,7 +482,7 @@ export async function generateReply({
       "A IA não conseguiu concluir a resposta. Tente novamente.",
     );
   }
-  const reply = parseReply(raw, context.images);
+  const reply = parseReply(raw, context.images, allowedUrls(context));
   // Confere o dia da semana de toda data escrita na resposta (a IA às vezes erra).
   reply.text = fixWeekdays(reply.text);
   // A assistente avisou que encerra o atendimento: marca a conversa (o job encerra depois).

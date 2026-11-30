@@ -150,6 +150,20 @@ export async function sendInstagramImage(
   return res.message_id ?? null;
 }
 
+/** Vídeo MP4 (até 25 MB no Instagram; o painel limita a 16 MB por causa do WhatsApp). */
+export async function sendInstagramVideo(
+  sender: InstagramSender,
+  to: string,
+  url: string,
+) {
+  const res = await send(
+    sender,
+    { id: to },
+    { attachment: { type: "video", payload: { url } } },
+  );
+  return res.message_id ?? null;
+}
+
 /**
  * Resposta no privado a um comentário: uma só por comentário, em até 7 dias. A pessoa recebe no
  * Direct e, se responder, a conversa continua normalmente.

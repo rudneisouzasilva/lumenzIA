@@ -25,7 +25,7 @@ export type TestReply =
   | {
       ok: true;
       reply: string;
-      images: { id: string; url: string; description: string }[];
+      images: { id: string; url: string; description: string; kind: string }[];
       toolCalls: { name: string; args: Record<string, unknown> }[];
       needsHuman: boolean;
       /** Mensagens de teste usadas neste mês e o limite da clínica. */
@@ -102,6 +102,7 @@ export async function testAssistant(input: unknown): Promise<TestReply> {
         id: img.id,
         url: publicImageUrl(img.storage_path),
         description: img.description,
+        kind: img.kind ?? "foto",
       })),
       toolCalls: out.toolCalls.map(({ name, args }) => ({ name, args })),
       needsHuman: out.needsHuman,

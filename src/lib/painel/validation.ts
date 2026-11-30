@@ -130,6 +130,22 @@ export const SERVICE_KIND_LABELS: Record<ServiceKind, string> = {
 
 export const MAX_EVALUATION_VALIDITY_DAYS = 365;
 
+/**
+ * Link que a assistente pode mandar: sempre https, sem espaços. Quem cola sem "https://" ganha o
+ * prefixo (ex.: "g.page/r/abc" vira "https://g.page/r/abc").
+ */
+const linkUrl = z
+  .string()
+  .trim()
+  .min(1, "Cole o link.")
+  .max(500, "Use no máximo 500 caracteres.")
+  .transform((v) => (/^https?:\/\//i.test(v) ? v : `https://${v}`))
+  .transform((v) => v.replace(/^http:\/\//i, "https://"))
+  .refine(
+    (v) => /^https:\/\/[^\s/]+\.[^\s]+$/i.test(v),
+    "Cole um link completo, como https://g.page/r/...",
+  );
+
 /** Listas que a clínica monta e reordena (o nome é o da tabela no banco). */
 export const listSchemas = {
   faqs: z.object({
@@ -160,6 +176,11 @@ export const listSchemas = {
   professionals: z.object({
     name: required("o nome", 120),
   }),
+  clinic_links: z.object({
+    name: required("o nome do link", 120),
+    url: linkUrl,
+    description: optional(500),
+  }),
 };
 
 export type ListKind = keyof typeof listSchemas;
@@ -172,6 +193,8 @@ export const LIST_LIMITS: Record<ListKind, number> = {
   contact_reasons: 40,
   services: 150,
   professionals: 60,
+  // O limite de verdade é o de cada clínica (clinics.link_limit), definido no admin.
+  clinic_links: 200,
 };
 
 export type ListItem = { id: string } & Record<string, string | number>;
@@ -183,9 +206,20 @@ export const LIST_COLUMNS: Record<ListKind, string> = {
   contact_reasons: "id, name, description",
   services: "id, name, duration_minutes, kind, required_evaluation_id",
   professionals: "id, name",
+  clinic_links: "id, name, url, description",
 };
 
-export const MAX_IMAGES = 40;
+/** Vídeo: só MP4 até 16 MB (o limite de vídeo do WhatsApp; o Instagram aceita até 25 MB). */
+export const MAX_VIDEO_BYTES = 16 * 1024 * 1024;
+
+/** Valores que a clínica ganha ao ser criada (a equipe muda na ficha da clínica no admin). */
+export const DEFAULT_MEDIA_LIMITS = { photo: 40, video: 5, link: 20 };
+
+export const mediaLimitsSchema = z.object({
+  photo_limit: z.coerce.number().int().min(0).max(500),
+  video_limit: z.coerce.number().int().min(0).max(100),
+  link_limit: z.coerce.number().int().min(0).max(200),
+});
 
 export const imageDescriptionSchema = z.object({
   description: z

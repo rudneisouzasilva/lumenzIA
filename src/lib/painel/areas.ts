@@ -19,7 +19,12 @@ export const AREAS = {
   assistente: { label: "Personalidade", paths: ["/painel/assistente"] },
   conhecimento: {
     label: "Conhecimento",
-    paths: ["/painel/faqs", "/painel/fotos", "/painel/conversas-anteriores"],
+    paths: [
+      "/painel/faqs",
+      "/painel/fotos",
+      "/painel/links",
+      "/painel/conversas-anteriores",
+    ],
   },
   roteiro: {
     label: "Roteiro de atendimento",

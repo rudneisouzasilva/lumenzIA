@@ -239,15 +239,27 @@ export function TestChat({
                 )}
                 <p className="whitespace-pre-wrap">{b.text}</p>
                 {b.from === "model" &&
-                  b.images.map((img) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      key={img.id}
-                      src={img.url}
-                      alt={img.description}
-                      className="mt-2 max-h-64 w-full rounded-md object-cover ring-2 ring-primary/40"
-                    />
-                  ))}
+                  b.images.map((img) =>
+                    img.kind === "video" ? (
+                      <video
+                        key={img.id}
+                        src={img.url}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        aria-label={img.description}
+                        className="mt-2 max-h-64 w-full rounded-md bg-black ring-2 ring-primary/40"
+                      />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        key={img.id}
+                        src={img.url}
+                        alt={img.description}
+                        className="mt-2 max-h-64 w-full rounded-md object-cover ring-2 ring-primary/40"
+                      />
+                    ),
+                  )}
                 {b.from === "model" && b.needsHuman && (
                   <p className="mt-2 flex items-center gap-1.5 rounded-md bg-amber-500/15 px-2 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
                     <Headset className="size-3.5 shrink-0" />

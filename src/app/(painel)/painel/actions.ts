@@ -8,6 +8,11 @@ import { z } from "zod";
 import { resetPasswordSchema, type FormResult } from "@/lib/auth/validation";
 import type { Area } from "@/lib/painel/areas";
 import { getActionContext } from "@/lib/painel/context";
+import {
+  getMediaLimits,
+  linkLimitMessage,
+  mediaLimitMessage,
+} from "@/lib/painel/media-limits";
 import { brasiliaDatePlus, setPendingFollowUp } from "@/lib/ai/follow-up";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
@@ -21,7 +26,6 @@ import {
   LIST_KINDS,
   LIST_LIMITS,
   listSchemas,
-  MAX_IMAGES,
   pastConversationsSchema,
   profileSchema,
   rulesSchema,
@@ -46,6 +50,7 @@ const LIST_AREAS: Record<ListKind, Area> = {
   contact_reasons: "relatorios",
   services: "procedimentos",
   professionals: "profissionais",
+  clinic_links: "conhecimento",
 };
 
 const invalid = () => fail("Confira os campos destacados.");
@@ -284,6 +289,12 @@ export async function saveListItem(
       error: `Esta lista aceita até ${LIST_LIMITS[kind]} itens.`,
     };
   }
+  // Links: o limite é o desta clínica, definido pela equipe LumenzIA (o banco confere de novo).
+  if (kind === "clinic_links") {
+    const limit = (await getMediaLimits(ctx.supabase, ctx.clinic.id)).link;
+    if ((count ?? 0) >= limit)
+      return { ok: false, error: linkLimitMessage(limit) };
+  }
 
   const { data, error } = await table
     .insert({
@@ -293,6 +304,10 @@ export async function saveListItem(
     })
     .select(LIST_COLUMNS[kind])
     .single();
+  if (error?.hint === "media_limit") {
+    const limit = (await getMediaLimits(ctx.supabase, ctx.clinic.id)).link;
+    return { ok: false, error: linkLimitMessage(limit) };
+  }
   if (error) return saveError(kind, error.message);
   refresh();
   return { ok: true, item: data as unknown as ListItem };
@@ -354,6 +369,7 @@ export type ImageResult =
         storage_path: string;
         description: string;
         album: string;
+        kind: string;
       };
     }
   | Failure;
@@ -363,28 +379,40 @@ export async function createImage(input: {
   originalName: string;
   description: string;
   album?: string;
+  kind?: "foto" | "video";
 }): Promise<ImageResult> {
+  const kind = input.kind === "video" ? "video" : "foto";
+  const label = kind === "video" ? "o vídeo" : "a foto";
   const parsed = imageDescriptionSchema.safeParse(input);
   if (!parsed.success)
-    return { ok: false, error: "Descreva quando enviar a foto." };
+    return { ok: false, error: `Descreva quando enviar ${label}.` };
 
   const ctx = await getActionContext("conhecimento");
   if ("error" in ctx) return { ok: false, error: ctx.error };
 
   // Só aceita arquivos na pasta da própria clínica, com o nome gerado pelo painel.
-  const pathPattern = new RegExp(`^${ctx.clinic.id}/[0-9a-f-]{36}\\.jpg$`);
+  const ext = kind === "video" ? "mp4" : "jpg";
+  const pathPattern = new RegExp(`^${ctx.clinic.id}/[0-9a-f-]{36}\\.${ext}$`);
   if (!pathPattern.test(input.storagePath))
     return { ok: false, error: "Arquivo inválido." };
+
+  const removeFile = () =>
+    ctx.supabase.storage.from("clinic-images").remove([input.storagePath]);
+  const limits = await getMediaLimits(ctx.supabase, ctx.clinic.id);
+  const limit = kind === "video" ? limits.video : limits.photo;
+  const tooMany = () => ({
+    ok: false as const,
+    error: mediaLimitMessage(kind, limit),
+  });
 
   const { count } = await ctx.supabase
     .from("images")
     .select("id", { count: "exact", head: true })
-    .eq("clinic_id", ctx.clinic.id);
-  if ((count ?? 0) >= MAX_IMAGES) {
-    await ctx.supabase.storage
-      .from("clinic-images")
-      .remove([input.storagePath]);
-    return { ok: false, error: `Você pode ter até ${MAX_IMAGES} fotos.` };
+    .eq("clinic_id", ctx.clinic.id)
+    .eq("kind", kind);
+  if ((count ?? 0) >= limit) {
+    await removeFile();
+    return tooMany();
   }
 
   const { data, error } = await ctx.supabase
@@ -394,16 +422,17 @@ export async function createImage(input: {
       storage_path: input.storagePath,
       original_name: String(input.originalName ?? "").slice(0, 200),
       description: parsed.data.description,
-      album: parsed.data.album,
+      // Vídeo vai sempre sozinho.
+      album: kind === "video" ? "" : parsed.data.album,
+      kind,
     })
-    .select("id, storage_path, description, album")
+    .select("id, storage_path, description, album, kind")
     .single();
   if (error) {
-    await ctx.supabase.storage
-      .from("clinic-images")
-      .remove([input.storagePath]);
-    console.error("[painel] foto:", error.message);
-    return { ok: false, error: "Não foi possível salvar a foto." };
+    await removeFile();
+    if (error.hint === "media_limit") return tooMany();
+    console.error("[painel] foto/vídeo:", error.message);
+    return { ok: false, error: `Não foi possível salvar ${label}.` };
   }
   refresh();
   return { ok: true, image: data };
@@ -418,11 +447,17 @@ export async function updateImageDescription(
   const ctx = await getActionContext("conhecimento");
   if ("error" in ctx) return fail(ctx.error);
 
+  const { data: current } = await ctx.supabase
+    .from("images")
+    .select("kind")
+    .eq("id", id)
+    .eq("clinic_id", ctx.clinic.id)
+    .maybeSingle();
   const { error } = await ctx.supabase
     .from("images")
     .update({
       description: parsed.data.description,
-      album: parsed.data.album,
+      album: current?.kind === "video" ? "" : parsed.data.album,
     })
     .eq("id", id)
     .eq("clinic_id", ctx.clinic.id);
