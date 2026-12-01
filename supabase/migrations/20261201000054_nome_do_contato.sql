@@ -7,6 +7,10 @@
 --   * agendamentos da IA para um número que a clínica ainda não conhecia (o de outra pessoa):
 --     ali o nome é do dono do número.
 
+-- Agendamento que a IA marcou para outra pessoa (a mãe, um filho).
+alter table public.appointments
+  add column for_other boolean not null default false;
+
 create or replace function public.appointment_link_contact()
 returns trigger
 language plpgsql
@@ -46,3 +50,34 @@ update public.contacts ct
    and ct.name <> ''
    and ct.name = left(trim(first_appt.patient_name), 120)
    and exists (select 1 from public.conversations v where v.contact_id = ct.id);
+
+-- Os dados de um agendamento para outra pessoa (CPF, nascimento...) não vão para o contato de quem
+-- conversa quando a confirmação vai para o número dele: são da outra pessoa.
+create or replace function public.appointment_patient_data_to_contact()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.for_other and exists (
+    select 1 from public.conversations v
+     where v.id = new.conversation_id and v.contact_id = new.contact_id
+  ) then
+    return null;
+  end if;
+  if new.contact_id is not null and new.patient_data <> '{}'::jsonb then
+    update public.contacts
+       set patient_data = (patient_data || (new.patient_data - 'campos'))
+         || case
+              when new.patient_data ? 'campos' then jsonb_build_object(
+                'campos', coalesce(patient_data -> 'campos', '{}'::jsonb) || (new.patient_data -> 'campos'))
+              else '{}'::jsonb
+            end
+     where id = new.contact_id;
+  end if;
+  return null;
+end;
+$$;
+
+revoke execute on function public.appointment_patient_data_to_contact() from public, anon, authenticated;

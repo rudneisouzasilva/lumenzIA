@@ -272,6 +272,44 @@ async function loadUpcomingAppointments(
 const samePhone = (a: unknown, b: string) =>
   normalizePhone(String(a ?? "")) === normalizePhone(b);
 
+/** O agendamento é para outra pessoa (a mãe, um filho), não para quem está conversando. */
+export const forOther = (args: Record<string, unknown>) =>
+  args.para_outra_pessoa === true || args.para_outra_pessoa === "true";
+const ownNumber = (args: Record<string, unknown>) =>
+  args.usar_meu_numero === true || args.usar_meu_numero === "true";
+
+/**
+ * Agendamento para outra pessoa: precisa do WhatsApp de quem vai ser atendido (por onde vão a
+ * confirmação e o lembrete), a não ser que quem conversa peça para receber no próprio número.
+ * Sem isso, o agendamento ficava no número de quem conversa sem ninguém escolher.
+ */
+export function otherPersonBlock(
+  agenda: Exclude<AgendaMode, null>,
+  action: string,
+  args: Record<string, unknown>,
+): AgendaResult | null {
+  if (action !== "criar_agendamento" || !forOther(args)) return null;
+  if (ownNumber(args)) {
+    if (agenda.kind === "live" && agenda.contactPhone) {
+      args.telefone = agenda.contactPhone;
+      return null;
+    }
+    if (agenda.kind !== "live" || normalizePhone(String(args.telefone ?? ""))) {
+      return null;
+    }
+    return {
+      erro: "Ainda não sei o WhatsApp de quem está conversando. Peça o número com DDD e chame de novo com ele no campo telefone (mantendo para_outra_pessoa e usar_meu_numero).",
+    };
+  }
+  if (!normalizePhone(String(args.telefone ?? ""))) {
+    return {
+      motivo: "telefone_de_quem_sera_atendido",
+      erro: "O agendamento é para outra pessoa: pergunte se a confirmação e o lembrete devem ir para o WhatsApp de quem vai ser atendido (peça o número com DDD e use no campo telefone) ou para o WhatsApp de quem está conversando (aí chame de novo com usar_meu_numero = true).",
+    };
+  }
+  return null;
+}
+
 /**
  * Para "criar_agendamento": confere e completa os dados da pessoa. Os já conhecidos só valem
  * quando o agendamento é para quem está conversando, não para outra pessoa.
@@ -285,9 +323,10 @@ function patientDataBlock(
 ) {
   if (action !== "criar_agendamento") return null;
   const own =
-    agenda.kind !== "live" ||
-    agenda.contactPhone === null ||
-    samePhone(args.telefone, agenda.contactPhone);
+    !forOther(args) &&
+    (agenda.kind !== "live" ||
+      agenda.contactPhone === null ||
+      samePhone(args.telefone, agenda.contactPhone));
   return preparePatientData(fields, args, own ? known : {});
 }
 
@@ -329,8 +368,13 @@ async function withoutKnownPhone(
       args,
     ));
   if (blocked) return blocked;
-  if (action === "criar_agendamento" && agenda.contactId) {
-    // Antes de agendar: assim o agendamento (e o lembrete) já fica com este contato.
+  if (
+    action === "criar_agendamento" &&
+    agenda.contactId &&
+    (!forOther(args) || ownNumber(args))
+  ) {
+    // Antes de agendar: assim o agendamento (e o lembrete) já fica com este contato. O número de
+    // outra pessoa (a mãe, um filho) não vira o número de quem conversa.
     const phone = normalizePhone(String(args.telefone));
     const { error } = await createAdminClient().rpc("link_instagram_phone", {
       p_contact_id: agenda.contactId,
@@ -432,12 +476,15 @@ export async function generateReply({
       const name = call.name;
       const args = { ...call.args };
       let result: AgendaResult;
+      const otherBlock = agenda ? otherPersonBlock(agenda, name, args) : null;
       if (name === FOLLOW_UP_TOOL.name) {
         result = followUp
           ? await callFollowUpTool(followUp, args)
           : { erro: "Ferramenta indisponível." };
       } else if (!agenda) {
         result = { erro: "A agenda não está conectada nesta clínica." };
+      } else if (otherBlock) {
+        result = otherBlock;
       } else if (agenda.kind === "live" && agenda.contactPhone === null) {
         // Instagram, sem o WhatsApp da pessoa: só dá para ver horários e agendar informando o número.
         result = await withoutKnownPhone(
