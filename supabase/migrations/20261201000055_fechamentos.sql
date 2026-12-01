@@ -1,28 +1,61 @@
 -- =====================================================================
--- LumenzIA — recesso da clínica
+-- LumenzIA — dias e períodos em que a clínica fecha (recesso, férias, um dia pontual)
 --
--- A clínica marca um período em que fica fechada (férias coletivas, fim de ano). Enquanto o
--- recesso estiver marcado, a assistente não oferece nem marca horário nesse período, e o painel
--- avisa dos agendamentos que já caíam nele (precisam ser remarcados).
--- As datas valem só para aquele período: a clínica atualiza a cada ano ou quando mudar.
--- Quem mexe é quem tem a área Horários. Pode rodar de novo sem problema.
+-- A clínica cadastra quantos fechamentos quiser, de um dia só ou de vários. Neles a assistente
+-- não oferece nem marca horário, e o painel avisa dos agendamentos que já caíam ali (precisam
+-- ser remarcados). As datas valem só para aquele fechamento: a clínica atualiza a cada ano.
+-- Quem mexe é quem tem a área Horários. Pode rodar de novo sem problema (inclusive depois da
+-- primeira versão desta migração, que guardava um recesso só em colunas de clinics).
 -- =====================================================================
 
-alter table public.clinics
-  add column if not exists recess_start date,
-  add column if not exists recess_end   date,
-  add column if not exists recess_note  text not null default '';
-
-alter table public.clinics drop constraint if exists clinics_recess_check;
-alter table public.clinics add constraint clinics_recess_check check (
-  (recess_start is null) = (recess_end is null)
-  and (recess_end is null or recess_end >= recess_start)
-  and recess_end - recess_start <= 366
-  and char_length(recess_note) <= 200
+create table if not exists public.clinic_closures (
+  id         uuid primary key default gen_random_uuid(),
+  clinic_id  uuid not null references public.clinics (id) on delete cascade,
+  starts_on  date not null,
+  ends_on    date not null,
+  note       text not null default '' check (char_length(note) <= 200),
+  created_at timestamptz not null default now(),
+  constraint clinic_closures_order check (ends_on >= starts_on and ends_on - starts_on <= 366)
 );
 
-grant update (recess_start, recess_end, recess_note) on public.clinics to authenticated;
+create index if not exists clinic_closures_clinic_idx on public.clinic_closures (clinic_id, ends_on);
 
+alter table public.clinic_closures enable row level security;
+grant select, insert, update, delete on public.clinic_closures to authenticated;
+
+drop policy if exists "membros veem os fechamentos" on public.clinic_closures;
+create policy "membros veem os fechamentos" on public.clinic_closures
+  for select to authenticated
+  using (public.is_clinic_member(clinic_id));
+drop policy if exists "Horários cria fechamentos" on public.clinic_closures;
+create policy "Horários cria fechamentos" on public.clinic_closures
+  for insert to authenticated
+  with check (public.member_can(clinic_id, 'horarios'));
+drop policy if exists "Horários altera fechamentos" on public.clinic_closures;
+create policy "Horários altera fechamentos" on public.clinic_closures
+  for update to authenticated
+  using (public.member_can(clinic_id, 'horarios'))
+  with check (public.member_can(clinic_id, 'horarios'));
+drop policy if exists "Horários apaga fechamentos" on public.clinic_closures;
+create policy "Horários apaga fechamentos" on public.clinic_closures
+  for delete to authenticated
+  using (public.member_can(clinic_id, 'horarios'));
+
+-- Primeira versão desta migração (recesso único em clinics): leva o recesso para a tabela nova
+-- e tira as colunas.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'clinics' and column_name = 'recess_start') then
+    execute $q$
+      insert into public.clinic_closures (clinic_id, starts_on, ends_on, note)
+      select id, recess_start, recess_end, coalesce(recess_note, '')
+      from public.clinics where recess_start is not null and recess_end is not null
+    $q$;
+  end if;
+end $$;
+
+-- A trava por área de clinics volta a ser a da 0033 (sem as colunas do recesso).
 create or replace function public.clinic_update_by_area()
 returns trigger
 language plpgsql
@@ -61,10 +94,10 @@ begin
   end if;
 
   if (new.work_days, new.work_hours_start, new.work_hours_end, new.works_on_holidays,
-      new.extra_closed_dates, new.recess_start, new.recess_end, new.recess_note)
+      new.extra_closed_dates)
      is distinct from
      (old.work_days, old.work_hours_start, old.work_hours_end, old.works_on_holidays,
-      old.extra_closed_dates, old.recess_start, old.recess_end, old.recess_note)
+      old.extra_closed_dates)
      and not public.member_can(old.id, 'horarios') then
     raise exception 'sem acesso a Horários' using errcode = '42501';
   end if;
@@ -101,3 +134,9 @@ end;
 $$;
 
 revoke execute on function public.clinic_update_by_area() from public, anon, authenticated;
+
+alter table public.clinics drop constraint if exists clinics_recess_check;
+alter table public.clinics
+  drop column if exists recess_start,
+  drop column if exists recess_end,
+  drop column if exists recess_note;

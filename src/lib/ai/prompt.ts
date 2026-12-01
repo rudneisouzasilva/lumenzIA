@@ -5,7 +5,12 @@ import {
 } from "@/lib/booking-fields";
 
 import { nationalHolidayOn } from "./holidays";
-import { inRecess, recessAhead, recessReason } from "./recess";
+import {
+  closureReason,
+  isClosedOn,
+  upcomingClosures,
+  type Closure,
+} from "./closures";
 
 /** O que a clínica configurou no painel e a IA usa para responder. */
 export type AssistantContext = {
@@ -21,10 +26,8 @@ export type AssistantContext = {
     work_hours_end: string | null;
     works_on_holidays: boolean;
     extra_closed_dates: string;
-    /** Recesso marcado em Horários ("AAAA-MM-DD"); null quando não tem. */
-    recess_start?: string | null;
-    recess_end?: string | null;
-    recess_note?: string;
+    /** Dias e períodos em que a clínica fecha (cadastrados em Horários). */
+    closures?: Closure[] | null;
     require_evaluation: boolean;
     evaluation_validity_days: number | null;
     /** Os dados pedidos no agendamento (veja lib/booking-fields). */
@@ -162,7 +165,7 @@ function businessHoursSection(clinic: AssistantContext["clinic"]) {
 
   if (clinic.extra_closed_dates.trim()) {
     lines.push(
-      `- Outros fechamentos informados pela clínica (feriados locais, datas específicas etc.): ${clinic.extra_closed_dates.trim()}`,
+      `- Observações da clínica sobre horários e fechamentos: ${clinic.extra_closed_dates.trim()}`,
     );
   }
   return lines.join("\n");
@@ -237,7 +240,7 @@ function photoEntries(images: AssistantContext["images"]) {
 export function calendarSection(
   clinic: Pick<
     AssistantContext["clinic"],
-    "work_days" | "works_on_holidays" | "recess_start" | "recess_end"
+    "work_days" | "works_on_holidays" | "closures"
   >,
   now: Date,
 ) {
@@ -262,8 +265,9 @@ export function calendarSection(
     if (i === 1) notes.push("amanhã");
     if (i === 2) notes.push("depois de amanhã");
     const holiday = nationalHolidayOn(day);
-    if (inRecess(iso, clinic)) {
-      notes.push("recesso, clínica fechada");
+    const closure = isClosedOn(iso, clinic);
+    if (closure) {
+      notes.push("clínica fechada (fechamento cadastrado)");
     } else if (holiday) {
       notes.push(
         clinic.works_on_holidays
@@ -634,9 +638,10 @@ export function buildSystemPrompt(
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
   }).format(now);
-  if (recessAhead(clinic, today)) {
+  const closures = upcomingClosures(clinic, today);
+  if (closures.length) {
     situation.push(
-      `- RECESSO: ${recessReason(clinic)} Não ofereça nem marque horário nesse período (nem "talvez"); se a pessoa pedir uma data do recesso, explique e ofereça datas depois dele.${inRecess(today, clinic) ? " Hoje a clínica está de recesso: a equipe não está disponível." : ""}`,
+      `- A CLÍNICA ESTARÁ FECHADA: ${closures.join("; ")}. Não ofereça nem marque horário nesses dias (nem "talvez"); se a pessoa pedir um deles, explique por que está fechado e ofereça datas depois.${isClosedOn(today, clinic) ? ` Hoje a clínica está fechada: a equipe não está disponível. ${closureReason(today, clinic)}` : ""}`,
     );
   }
   if (agendaEnabled && professionalAsked && professionals.length > 1) {

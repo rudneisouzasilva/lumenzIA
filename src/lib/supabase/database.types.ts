@@ -397,6 +397,42 @@ export type Database = {
           },
         ];
       };
+      clinic_closures: {
+        Row: {
+          clinic_id: string;
+          created_at: string;
+          ends_on: string;
+          id: string;
+          note: string;
+          starts_on: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          clinic_id: string;
+          created_at?: string;
+          ends_on: string;
+          id?: string;
+          note?: string;
+          starts_on: string;
+        };
+        Update: {
+          clinic_id?: string;
+          created_at?: string;
+          ends_on?: string;
+          id?: string;
+          note?: string;
+          starts_on?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "clinic_closures_clinic_id_fkey";
+            columns: ["clinic_id"];
+            isOneToOne: false;
+            referencedRelation: "clinics";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       clinic_links: {
         Row: {
           clinic_id: string;
@@ -586,9 +622,6 @@ export type Database = {
           created_at: string;
           evaluation_validity_days: number | null;
           extra_closed_dates: string;
-          recess_start: string | null;
-          recess_end: string | null;
-          recess_note: string;
           followup_abandoned_days: number | null;
           followup_concluded_days: number | null;
           followup_max_attempts: number;
@@ -644,9 +677,6 @@ export type Database = {
           created_at?: string;
           evaluation_validity_days?: number | null;
           extra_closed_dates?: string;
-          recess_start?: string | null;
-          recess_end?: string | null;
-          recess_note?: string;
           followup_abandoned_days?: number | null;
           followup_concluded_days?: number | null;
           followup_max_attempts?: number;
@@ -701,9 +731,6 @@ export type Database = {
           created_at?: string;
           evaluation_validity_days?: number | null;
           extra_closed_dates?: string;
-          recess_start?: string | null;
-          recess_end?: string | null;
-          recess_note?: string;
           followup_abandoned_days?: number | null;
           followup_concluded_days?: number | null;
           followup_max_attempts?: number;

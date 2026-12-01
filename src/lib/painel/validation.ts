@@ -85,11 +85,6 @@ export const hoursSchema = z
     end: time,
     worksOnHolidays: z.boolean(),
     extraClosedDates: optional(2000),
-    /** Recesso: as duas datas ("AAAA-MM-DD") ou nenhuma. */
-    recessOn: z.boolean(),
-    recessStart: isoDay,
-    recessEnd: isoDay,
-    recessNote: optional(200),
   })
   .refine((v) => Boolean(v.start) === Boolean(v.end), {
     path: ["end"],
@@ -98,31 +93,7 @@ export const hoursSchema = z
   .refine((v) => !v.start || !v.end || v.end > v.start, {
     path: ["end"],
     message: "O fechamento precisa ser depois da abertura.",
-  })
-  .refine((v) => !v.recessOn || Boolean(v.recessStart), {
-    path: ["recessStart"],
-    message: "Informe o primeiro dia do recesso.",
-  })
-  .refine((v) => !v.recessOn || Boolean(v.recessEnd), {
-    path: ["recessEnd"],
-    message: "Informe o último dia do recesso.",
-  })
-  .refine(
-    (v) =>
-      !v.recessOn ||
-      !v.recessStart ||
-      !v.recessEnd ||
-      v.recessEnd >= v.recessStart,
-    { path: ["recessEnd"], message: "A volta precisa ser depois do início." },
-  )
-  .refine(
-    (v) =>
-      !v.recessOn ||
-      !v.recessStart ||
-      !v.recessEnd ||
-      Date.parse(v.recessEnd) - Date.parse(v.recessStart) <= 366 * 86_400_000,
-    { path: ["recessEnd"], message: "O recesso pode ter no máximo um ano." },
-  );
+  });
 
 export const profileSchema = z.object({
   fullName: z
@@ -266,3 +237,20 @@ export const imageDescriptionSchema = z.object({
     .max(60, "Use no máximo 60 caracteres no nome do álbum.")
     .default(""),
 });
+
+/** Um dia ou período em que a clínica fecha. Sem a data final, vale só o primeiro dia. */
+export const closureSchema = z
+  .object({
+    start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe o primeiro dia."),
+    end: isoDay,
+    note: optional(200),
+  })
+  .refine((v) => !v.end || v.end >= v.start, {
+    path: ["end"],
+    message: "O último dia precisa ser depois do primeiro.",
+  })
+  .refine(
+    (v) =>
+      !v.end || Date.parse(v.end) - Date.parse(v.start) <= 366 * 86_400_000,
+    { path: ["end"], message: "O período pode ter no máximo um ano." },
+  );
