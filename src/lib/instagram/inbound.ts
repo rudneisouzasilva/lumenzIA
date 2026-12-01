@@ -6,6 +6,7 @@ import { generateReply, loadAssistantContext } from "@/lib/ai/engine";
 import { INSTAGRAM_COMMENT_PREFIX } from "@/lib/ai/prompt";
 import { publicImageUrl } from "@/lib/storage";
 import { alertAdmins } from "@/lib/alerts";
+import { samePhone } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 import type { Sender } from "@/lib/whatsapp/client";
@@ -35,14 +36,24 @@ import {
   sendPrivateReply,
   type InstagramSender,
 } from "./api";
+import {
+  hasMedia,
+  instagramText,
+  isStoryMention,
+  phoneFromAttachments,
+  phonesInText,
+  type InstagramAttachment,
+} from "./message-text";
+
+export { instagramText } from "./message-text";
 
 type Admin = SupabaseClient<Database>;
 
 // O eco de uma mensagem da própria IA pode chegar antes de ela ser gravada: espera um pouco
 // antes de decidir que foi alguém da equipe respondendo pelo app.
 const ECHO_GRACE_MS = 5_000;
-
-type Attachment = { type?: string; payload?: { url?: string } };
+// O cartão "Número de telefone" pode chegar antes do texto que a pessoa digitou.
+const PHONE_CARD_GRACE_MS = 4_000;
 
 export type InstagramMessaging = {
   sender?: { id?: string };
@@ -55,7 +66,7 @@ export type InstagramMessaging = {
     is_deleted?: boolean;
     is_unsupported?: boolean;
     app_id?: number | string;
-    attachments?: Attachment[];
+    attachments?: InstagramAttachment[];
     quick_reply?: { payload?: string };
     reply_to?: { story?: { url?: string; id?: string } };
   };
@@ -97,28 +108,6 @@ type Gate = {
   alertSender: Sender | null;
   subscriptionId: string | null;
 };
-
-const LABELS: Record<string, string> = {
-  image: "📷 Foto",
-  video: "🎬 Vídeo",
-  audio: "🎤 Áudio",
-  file: "📄 Arquivo",
-  share: "🔗 Compartilhou uma publicação",
-  ig_reel: "🎬 Compartilhou um reel",
-  reel: "🎬 Compartilhou um reel",
-  story_mention: "📣 Marcou a clínica num story",
-  ig_post: "🔗 Compartilhou uma publicação",
-};
-
-/** O texto da mensagem para o painel e para a IA; anexos viram um rótulo. */
-export function instagramText(msg: NonNullable<InstagramMessaging["message"]>) {
-  const text = msg.text?.trim() ?? "";
-  const labels = (msg.attachments ?? []).map(
-    (a) => LABELS[a.type ?? ""] ?? "Anexo",
-  );
-  const story = msg.reply_to?.story ? "↩️ Respondeu a um story" : "";
-  return [story, ...labels, text].filter(Boolean).join(": ");
-}
 
 const eventTime = (ms: number | undefined) =>
   Number(ms) > 0 ? new Date(Number(ms)).toISOString() : undefined;
@@ -260,7 +249,13 @@ async function handleMessage(
   const body = msg ? instagramText(msg) : item.postback?.title?.trim() || "";
   const mid = msg?.mid ?? item.postback?.mid ?? null;
   if (!body || msg?.is_deleted) return;
-  const isText = Boolean(msg?.text?.trim() || item.postback?.title);
+  const cardPhone =
+    msg && !msg.text?.trim() && !hasMedia(msg)
+      ? phoneFromAttachments(msg)
+      : null;
+  const isText = Boolean(
+    msg?.text?.trim() || item.postback?.title || cardPhone,
+  );
 
   const conversation = await findOrCreateConversation(
     admin,
@@ -269,15 +264,32 @@ async function handleMessage(
     gate.ok ? "ia" : "equipe",
     "instagram",
   );
+  // O cartão automático do telefone que a pessoa acabou de digitar: nada de novo para o painel
+  // nem para a IA (repetido no histórico, faria a IA achar que o número não chegou).
+  if (
+    msg &&
+    !isText &&
+    !hasMedia(msg) &&
+    !isStoryMention(msg) &&
+    (await recentPhones(admin, conversation.id)).length
+  ) {
+    return;
+  }
+  if (
+    cardPhone &&
+    (await phoneAlreadySent(admin, conversation.id, cardPhone))
+  ) {
+    return;
+  }
   const { error: insertError } = await admin.from("messages").insert({
     clinic_id: clinic.id,
     conversation_id: conversation.id,
     contact_phone: from,
     role: "user",
-    content: (msg?.is_unsupported ? "Mensagem não suportada" : body).slice(
-      0,
-      2000,
-    ),
+    content: (msg?.is_unsupported && !cardPhone
+      ? "Mensagem não suportada"
+      : body
+    ).slice(0, 2000),
     wa_message_id: mid,
     created_at: eventTime(item.timestamp),
   });
@@ -305,9 +317,11 @@ async function handleMessage(
   if (conversation.attendance_state === "equipe") return;
   // Reentrega atrasada da Meta: fica no painel, sem resposta da IA.
   if (isStaleDelivery(item.timestamp)) return;
-  // Marcação num story: a equipe vê no painel, a IA não precisa agradecer sozinha.
   if (!isText) {
-    if (msg?.attachments?.some((a) => a.type === "story_mention")) return;
+    // Marcação num story: a equipe vê no painel, a IA não precisa agradecer sozinha.
+    // Cartões e anexos que não são mídia (ex.: o cartão de telefone sem o número legível):
+    // ficam no painel, sem o aviso de "só texto", que confunde quem escreveu o número.
+    if (!msg || !hasMedia(msg)) return;
     await reply(admin, clinic, gate.sender, conversation.id, from, {
       text: "Por enquanto consigo responder apenas mensagens de texto. Pode escrever sua dúvida por aqui? 😊",
     });
@@ -315,6 +329,39 @@ async function handleMessage(
   }
 
   await answerWithAi(admin, clinic, gate, conversation, from, body, null);
+}
+
+/** Os telefones das mensagens da pessoa nos últimos 2 minutos. */
+async function recentPhones(admin: Admin, conversationId: number) {
+  const since = new Date(Date.now() - 2 * 60_000).toISOString();
+  const { data } = await admin
+    .from("messages")
+    .select("content")
+    .eq("conversation_id", conversationId)
+    .eq("role", "user")
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(5)
+    .throwOnError();
+  return data.flatMap((m) => phonesInText(m.content));
+}
+
+/**
+ * O número do cartão já veio no texto que a pessoa digitou? O cartão pode chegar antes do texto:
+ * na dúvida, espera um pouco e olha de novo.
+ */
+async function phoneAlreadySent(
+  admin: Admin,
+  conversationId: number,
+  phone: string,
+) {
+  const seen = async () =>
+    (await recentPhones(admin, conversationId)).some((p) =>
+      samePhone(p, phone),
+    );
+  if (await seen()) return true;
+  await new Promise((r) => setTimeout(r, PHONE_CARD_GRACE_MS));
+  return seen();
 }
 
 /**
