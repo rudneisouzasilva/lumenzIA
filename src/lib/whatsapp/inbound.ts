@@ -36,7 +36,7 @@ import {
 } from "./conversations";
 import { handlePartnerRemoved } from "./embedded-signup";
 import { handleFeedbackReply } from "./feedback";
-import { messageText } from "./message-text";
+import { isTextLike, messageText } from "./message-text";
 
 export { DEFAULT_CONVERSATION_TIMEOUT_HOURS } from "./conversations";
 
@@ -55,6 +55,10 @@ export type InboundMessage = {
   timestamp?: string;
   type?: string;
   text?: { body?: string };
+  contacts?: {
+    name?: { formatted_name?: string; first_name?: string };
+    phones?: { phone?: string; wa_id?: string }[];
+  }[];
   image?: { caption?: string };
   video?: { caption?: string };
   document?: { caption?: string; filename?: string };
@@ -442,8 +446,8 @@ async function processMessage(
 
   const body = messageText(msg);
   if (!body) return;
-  // Botões de um template também são texto para a IA.
-  const isText = ["text", "button", "interactive"].includes(msg.type ?? "");
+  // Botões de um template e contatos compartilhados também são texto para a IA.
+  const isText = isTextLike(msg);
 
   const conversation = await findOrCreateConversation(
     admin,

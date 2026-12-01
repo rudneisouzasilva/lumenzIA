@@ -179,3 +179,11 @@ describe("links que a assistente envia", () => {
     ).toBe(false);
   });
 });
+
+describe("assunto da assistente", () => {
+  it("as instruções mandam falar só da clínica", () => {
+    const prompt = buildSystemPrompt(ctx(), { agendaEnabled: false });
+    expect(prompt).toContain("Fale SOMENTE sobre a clínica");
+    expect(prompt).toContain("conselhos pessoais ou amorosos");
+  });
+});
