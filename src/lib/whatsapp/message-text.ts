@@ -2,6 +2,10 @@
 
 import { formatPhone, normalizePhone } from "@/lib/format";
 
+/** Resposta a áudio, figurinha, foto sem legenda etc. (a IA só lê texto). */
+export const TEXT_ONLY_NOTICE =
+  "Por enquanto consigo responder apenas mensagens de texto. Pode escrever sua dúvida por aqui? 😊";
+
 const LABELS: Record<string, string> = {
   image: "📷 Foto",
   video: "🎬 Vídeo",
@@ -56,10 +60,16 @@ export function sharedContactsText(contacts: SharedContact[] = []) {
     .join("; ");
 }
 
-/** Mensagens que a IA entende como texto (contato compartilhado vira nome e número). */
+/**
+ * Mensagens que a IA entende como texto (contato compartilhado vira nome e número). Foto ou vídeo
+ * com legenda também: a IA responde à legenda ("📷 Foto: quanto custa isso?"), sem ver a imagem,
+ * como já acontece no Instagram.
+ */
 export function isTextLike(msg: AnyMessage) {
   const type = msg.type ?? "";
   if (["text", "button", "interactive"].includes(type)) return true;
+  if (type === "image") return Boolean(msg.image?.caption?.trim());
+  if (type === "video") return Boolean(msg.video?.caption?.trim());
   return type === "contacts" && Boolean(sharedContactsText(msg.contacts));
 }
 

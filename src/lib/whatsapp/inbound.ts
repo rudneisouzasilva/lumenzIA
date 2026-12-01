@@ -36,7 +36,7 @@ import {
 } from "./conversations";
 import { handlePartnerRemoved } from "./embedded-signup";
 import { handleFeedbackReply } from "./feedback";
-import { isTextLike, messageText } from "./message-text";
+import { isTextLike, messageText, TEXT_ONLY_NOTICE } from "./message-text";
 
 export { DEFAULT_CONVERSATION_TIMEOUT_HOURS } from "./conversations";
 
@@ -512,11 +512,21 @@ async function processMessage(
 
   const { sender, subscriptionId } = gate;
   if (!isText) {
-    await sendText(
-      sender,
-      from,
-      "Por enquanto consigo responder apenas mensagens de texto. Pode escrever sua dúvida por aqui? 😊",
-    );
+    // Um aviso só, mesmo que a pessoa mande vários áudios seguidos; e ele fica no painel.
+    if (await lastClinicMessageIs(admin, conversation.id, TEXT_ONLY_NOTICE)) {
+      return;
+    }
+    await sendText(sender, from, TEXT_ONLY_NOTICE);
+    await admin
+      .from("messages")
+      .insert({
+        clinic_id: clinic.id,
+        conversation_id: conversation.id,
+        contact_phone: from,
+        role: "model",
+        content: TEXT_ONLY_NOTICE,
+      })
+      .throwOnError();
     return;
   }
 
@@ -714,6 +724,27 @@ export async function loadHistory(
     role: m.role === "user" ? "user" : "model",
     text: m.content,
   }));
+}
+
+/**
+ * A última mensagem da clínica nesta conversa (IA ou equipe) é exatamente este texto? Serve para
+ * não repetir o aviso de "só texto" a cada áudio.
+ */
+export async function lastClinicMessageIs(
+  admin: Admin,
+  conversationId: number,
+  text: string,
+) {
+  const { data } = await admin
+    .from("messages")
+    .select("role, content")
+    .eq("conversation_id", conversationId)
+    .neq("role", "user")
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(1)
+    .throwOnError();
+  return data[0]?.content === text;
 }
 
 export async function loadSentImageIds(admin: Admin, conversationId: number) {
