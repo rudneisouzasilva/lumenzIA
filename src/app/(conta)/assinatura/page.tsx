@@ -6,6 +6,7 @@ import {
   Clock3,
   KeyRound,
   Settings2,
+  Megaphone,
   TicketPercent,
   TriangleAlert,
 } from "lucide-react";
@@ -160,6 +161,26 @@ async function SubscriptionView({
         ).data?.code ?? null)
       : null;
 
+  // Reajustes agendados: quem assina agora também fica sabendo antes da data.
+  const { data: scheduled } = await supabase
+    .from("price_changes")
+    .select("plan_id, old_price_cents, new_price_cents, effective_at")
+    .eq("status", "agendado")
+    .order("effective_at");
+  const { data: planNames } = scheduled?.length
+    ? await supabase
+        .from("plans")
+        .select("id, name")
+        .in(
+          "id",
+          scheduled.map((c) => c.plan_id),
+        )
+    : { data: [] };
+  const priceChanges = (scheduled ?? []).map((c) => ({
+    ...c,
+    name: planNames?.find((p) => p.id === c.plan_id)?.name ?? "Plano",
+  }));
+
   return (
     <div className="space-y-10">
       <div>
@@ -196,6 +217,21 @@ async function SubscriptionView({
                 .join(", ")}`
             : ""}
           . O valor com desconto já aparece nos planos abaixo.
+        </Notice>
+      )}
+      {priceChanges.length > 0 && (
+        <Notice
+          icon={<Megaphone className="size-5 text-primary" />}
+          title="Novos preços agendados"
+        >
+          {priceChanges
+            .map(
+              (c) =>
+                `${c.name}: de ${formatPrice(c.old_price_cents)} para ${formatPrice(c.new_price_cents)} por mês a partir de ${formatDate(c.effective_at)}`,
+            )
+            .join("; ")}
+          . O período já pago não muda: o novo valor sai na primeira cobrança a
+          partir dessa data.
         </Notice>
       )}
       {showCouponBox && <CouponBox initialCode={suggestedCoupon} />}
