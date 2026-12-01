@@ -652,6 +652,15 @@ const UPPER = "A-ZÁÀÂÃÉÊÍÓÔÕÚÇ";
 const LOWER = "a-záàâãéêíóôõúç";
 const JOINED_REPLY = new RegExp(`\\?(?=[${UPPER}][${LOWER}])`);
 
+/**
+ * A resposta parece ter vindo cortada? (ex.: "Agendamento ag", só o começo de uma frase, ou só
+ * marcadores). Curta e sem pontuação no fim: o engine pede de novo.
+ */
+export function looksCut(raw: string) {
+  const text = raw.replace(/\[\[[^\]]*\]\]/g, "").trim();
+  return text.length < 25 && !/[.!?…)"'\p{Extended_Pictographic}]$/u.test(text);
+}
+
 export function firstReplyOnly(raw: string) {
   const match = JOINED_REPLY.exec(raw);
   if (!match) return raw;
@@ -667,7 +676,7 @@ export function firstReplyOnly(raw: string) {
  * existem na lista desta clínica, no máximo uma por resposta. Se vierem duas respostas grudadas,
  * fica só a primeira (a pedida de atendimento humano vale de qualquer uma delas).
  */
-const CLOSE_MARKER = /\[\[\s*(?:ENCERRAR|encerrar_atendimento)\s*\]\]/i;
+export const CLOSE_MARKER = /\[\[\s*(?:ENCERRAR|encerrar_atendimento)\s*\]\]/i;
 
 export function parseReply(
   raw: string,
