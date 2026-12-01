@@ -153,10 +153,18 @@ type GoogleEvent = {
   status?: string;
   start?: { dateTime?: string; date?: string };
   end?: { dateTime?: string; date?: string };
+  extendedProperties?: { private?: Record<string, string> };
 };
 
+/** Opções da aba Testar: eventos de teste levam [TESTE] no título e uma marca privada. */
+type Options = { test?: boolean };
+
+const TEST_PREFIX = "[TESTE] ";
+const isTestEvent = (ev: GoogleEvent) =>
+  ev.extendedProperties?.private?.lumenzia_teste === "1";
+
 function toItem(target: Target, ev: GoogleEvent) {
-  const summary = text(ev.summary);
+  const summary = text(ev.summary).replace(TEST_PREFIX, "");
   const sep = summary.indexOf(" - ");
   const phone = /Telefone:\s*([^\s.]+)/.exec(text(ev.description));
   const start = ev.start?.dateTime;
@@ -372,6 +380,7 @@ async function create(
   loaded: Awaited<ReturnType<typeof loadTargets>>,
   services: { name: string; duration_minutes: number }[],
   params: Record<string, unknown>,
+  opts: Options = {},
 ): Promise<AgendaResult> {
   const chosen = pick(loaded, params.profissional);
   if ("erro" in chosen) return chosen;
@@ -400,20 +409,28 @@ async function create(
     {
       method: "POST",
       body: {
-        summary: `${text(params.procedimento) || "Atendimento"} - ${text(params.nome_paciente)}`,
+        summary: `${opts.test ? TEST_PREFIX : ""}${text(params.procedimento) || "Atendimento"} - ${text(params.nome_paciente)}`,
         description: [
           `Telefone: ${phone}.`,
           ...patientDataLines(parsePatientData(params)).map(
             ([label, value]) => `${label}: ${value}`,
           ),
           notes ? `Observações: ${notes}` : "",
-          "Agendado pela assistente LumenzIA.",
+          opts.test
+            ? "Teste feito no painel da LumenzIA (aba Testar). Não gera lembrete."
+            : "Agendado pela assistente LumenzIA.",
         ]
           .filter(Boolean)
           .join("\n"),
         start: { dateTime: start.toISOString(), timeZone: TZ },
         end: { dateTime: end.toISOString(), timeZone: TZ },
-        extendedProperties: { private: { lumenzia: "1", telefone: phone } },
+        extendedProperties: {
+          private: {
+            lumenzia: "1",
+            telefone: phone,
+            ...(opts.test ? { lumenzia_teste: "1" } : {}),
+          },
+        },
       },
     },
   );
@@ -429,6 +446,7 @@ async function create(
 async function find(
   loaded: Awaited<ReturnType<typeof loadTargets>>,
   params: Record<string, unknown>,
+  opts: Options = {},
 ) {
   const chosen = pick(loaded, params.profissional);
   if ("erro" in chosen) return chosen;
@@ -449,6 +467,8 @@ async function find(
     for (const ev of [...tagged, ...typed]) {
       if (seen.has(ev.id)) continue;
       seen.add(ev.id);
+      // No teste, só os eventos de teste: nunca mexe numa consulta de verdade.
+      if (opts.test && !isTestEvent(ev)) continue;
       const item = toItem(target, ev);
       if (samePhone(item.telefone, phone)) found.push(item);
     }
@@ -460,6 +480,7 @@ async function find(
 async function cancel(
   loaded: Awaited<ReturnType<typeof loadTargets>>,
   params: Record<string, unknown>,
+  opts: Options = {},
 ): Promise<AgendaResult> {
   const phone = digits(params.telefone);
   const all = [...loaded.targets, ...(loaded.main ? [loaded.main] : [])];
@@ -472,7 +493,7 @@ async function cancel(
       ref.slice(ref.lastIndexOf("::") + 2),
     ];
   } else {
-    const list = await find(loaded, params);
+    const list = await find(loaded, params, opts);
     if (!Array.isArray(list)) return list;
     const next = list.find((i) => !ref || i.id.endsWith(`::${ref}`)) ?? null;
     if (!next)
@@ -494,6 +515,9 @@ async function cancel(
   if (!samePhone(toItem(target, event).telefone, phone)) {
     return { erro: "Este agendamento não é deste contato." };
   }
+  if (opts.test && !isTestEvent(event)) {
+    return { erro: "No teste, só dá para cancelar agendamentos de teste." };
+  }
   await calendarApi(target.accountId, eventPath(calendarId, eventId), {
     method: "DELETE",
   });
@@ -511,6 +535,8 @@ async function listRange(
   const agendamentos: ReturnType<typeof toItem>[] = [];
   for (const target of all) {
     for (const ev of await listEvents(target, from, to)) {
+      // Eventos de teste da aba Testar não viram lembrete.
+      if (isTestEvent(ev)) continue;
       const item = toItem(target, ev);
       // Compromissos sem telefone (reunião, bloqueio) não são de paciente.
       if (item.telefone) agendamentos.push(item);
@@ -525,6 +551,7 @@ export async function callGoogleAgenda(
   services: { name: string; duration_minutes: number }[],
   action: string,
   params: Record<string, unknown>,
+  opts: Options = {},
 ): Promise<AgendaResult> {
   try {
     const loaded = await loadTargets(integration);
@@ -532,13 +559,13 @@ export async function callGoogleAgenda(
       case "consultar_disponibilidade":
         return await availability(loaded, services, params);
       case "criar_agendamento":
-        return await create(loaded, services, params);
+        return await create(loaded, services, params, opts);
       case "consultar_agendamentos": {
-        const list = await find(loaded, params);
+        const list = await find(loaded, params, opts);
         return Array.isArray(list) ? { agendamentos: list } : list;
       }
       case "cancelar_agendamento":
-        return await cancel(loaded, params);
+        return await cancel(loaded, params, opts);
       case "listar_agendamentos":
         return await listRange(loaded, params);
       default:

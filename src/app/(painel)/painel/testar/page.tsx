@@ -34,7 +34,7 @@ async function Chat() {
     getClinicSettings(),
     supabase
       .from("integrations")
-      .select("enabled")
+      .select("enabled, mode")
       .eq("clinic_id", clinic.id)
       .maybeSingle(),
     getTestUsage(clinic.id),
@@ -44,6 +44,9 @@ async function Chat() {
       assistantName={settings.assistant_name}
       clinicName={settings.name}
       agendaConnected={Boolean(integration?.enabled)}
+      googleAgenda={Boolean(
+        integration?.enabled && integration.mode === "google",
+      )}
       initialUsage={usage}
     />
   );

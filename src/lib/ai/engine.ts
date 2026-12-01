@@ -26,6 +26,7 @@ import {
   FOLLOW_UP_TOOL,
   type FollowUpMode,
 } from "./follow-up";
+import { callGoogleAgenda } from "./google-agenda";
 import { callCloseTool, type ClosingMode } from "./closing";
 import { checkEvaluation } from "./evaluation";
 import { knownFieldNames, preparePatientData } from "./patient-data";
@@ -64,6 +65,13 @@ export type ToolCall = {
 
 export type { FollowUpMode };
 
+/** O que a aba Testar faz de verdade no Google Agenda quando a clínica liga a opção. */
+const REAL_TEST_ACTIONS = new Set([
+  "criar_agendamento",
+  "consultar_agendamentos",
+  "cancelar_agendamento",
+]);
+
 /**
  * Agenda: "live" chama o sistema da clínica, "simulate" só mostra o que seria enviado (aba
  * Testar), null desliga as ferramentas.
@@ -80,7 +88,13 @@ export type AgendaMode =
     }
   /** Aba Testar: marcar, remarcar e cancelar são simulados; a consulta de horários livres lê a
    *  agenda de verdade quando ela está ligada, para o teste mostrar os horários reais. */
-  | { kind: "simulate"; integration?: Integration | null }
+  | {
+      kind: "simulate";
+      integration?: Integration | null;
+      /** Aba Testar com o Google Agenda: marca, busca e cancela de verdade, como evento de teste
+       *  (título com [TESTE], sem cópia local e sem lembrete). */
+      realGoogle?: boolean;
+    }
   | null;
 
 /** Tudo o que a IA precisa saber da clínica, lido pelo cliente informado (RLS ou chave secreta). */
@@ -454,6 +468,21 @@ export async function generateReply({
             name,
             args,
             agenda.conversationId,
+          ));
+      } else if (
+        agenda.realGoogle &&
+        agenda.integration?.enabled &&
+        agenda.integration.mode === "google" &&
+        REAL_TEST_ACTIONS.has(name)
+      ) {
+        result =
+          patientDataBlock(fields, known, agenda, name, args) ??
+          (await callGoogleAgenda(
+            agenda.integration,
+            context.services,
+            name,
+            args,
+            { test: true },
           ));
       } else if (
         name === "consultar_disponibilidade" &&
