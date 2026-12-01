@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { brasiliaToUtc } from "@/lib/ai/agenda";
+import {
+  brasiliaToUtc,
+  explainRequestedSlot,
+  nearestSlots,
+  nextWeekParams,
+  requestedDayIn,
+  requestedSlotReason,
+} from "@/lib/ai/agenda";
 import {
   forbidsPrices,
   lastProfessionalNamed,
@@ -288,5 +295,105 @@ describe("marcador escrito errado", () => {
     expect(
       parseReply("Qual profissional prefere?\n\n[[ESCOLAR]]", []).text,
     ).toBe("Qual profissional prefere?");
+  });
+});
+
+describe("motivo do horário pedido não estar livre", () => {
+  // Terça a sábado, 08:00 às 20:00 (como a clínica de teste).
+  const hours = {
+    work_days: [2, 3, 4, 5, 6],
+    work_hours_start: "08:00:00",
+    work_hours_end: "20:00:00",
+    works_on_holidays: false,
+  };
+  const now = new Date("2026-12-01T21:00:00Z");
+  it("explica dia fechado, fora do expediente, passado e ocupado", () => {
+    expect(requestedSlotReason("2026-12-07T14:00", hours, "", now)).toBe(
+      "A clínica não atende neste dia da semana (segunda-feira, 07/12).",
+    );
+    expect(requestedSlotReason("2026-12-08T22:00", hours, "", now)).toContain(
+      "fora do horário de atendimento (das 08:00 às 20:00)",
+    );
+    expect(requestedSlotReason("2026-12-25T10:00", hours, "", now)).toContain(
+      "feriado",
+    );
+    expect(requestedSlotReason("2026-12-01T18:30", hours, "", now)).toContain(
+      "já passou",
+    );
+    expect(
+      requestedSlotReason("2026-12-03T14:00", hours, "Dr Guilherme", now),
+    ).toBe(
+      "quinta-feira, 03/12 às 14:00 já está ocupado na agenda de Dr Guilherme.",
+    );
+  });
+  it("só completa quando o horário pedido não está livre", () => {
+    expect(
+      explainRequestedSlot(
+        { horario_pedido: "2026-12-07T14:00", horario_pedido_livre: false },
+        {},
+        hours,
+        now,
+      ).motivo_horario_pedido,
+    ).toContain("não atende");
+    expect(
+      explainRequestedSlot(
+        { horario_pedido: "2026-12-03T14:00", horario_pedido_livre: true },
+        {},
+        hours,
+        now,
+      ).motivo_horario_pedido,
+    ).toBeUndefined();
+  });
+  it("procura a semana seguinte só quando foi pedido um dia só", () => {
+    expect(
+      nextWeekParams({ data_inicio: "2026-12-07", horario: "14:00" }),
+    ).toEqual({
+      data_inicio: "2026-12-08",
+      data_fim: "2026-12-14",
+      horario: "14:00",
+    });
+    expect(
+      nextWeekParams({ data_inicio: "2026-12-07", data_fim: "2026-12-10" }),
+    ).toBeNull();
+  });
+});
+
+describe("dia pedido na mensagem", () => {
+  // Terça, 01/12/2026, 18h em Brasília.
+  const now = new Date("2026-12-01T21:00:00Z");
+  it("entende dia da semana, data, amanhã e hoje", () => {
+    expect(requestedDayIn("Segunda às 14h", now)).toBe("2026-12-07");
+    expect(requestedDayIn("pode ser terça?", now)).toBe("2026-12-01");
+    expect(requestedDayIn("terça que vem às 21h", now)).toBe("2026-12-08");
+    expect(requestedDayIn("dia 25/12 às 10h", now)).toBe("2026-12-25");
+    expect(requestedDayIn("05/01", now)).toBe("2027-01-05");
+    expect(requestedDayIn("amanhã às 9h", now)).toBe("2026-12-02");
+    expect(requestedDayIn("depois de amanhã", now)).toBe("2026-12-03");
+  });
+  it("não chuta quando há mais de um dia ou nenhum", () => {
+    expect(requestedDayIn("terça ou quarta", now)).toBeNull();
+    expect(requestedDayIn("às 14h", now)).toBeNull();
+  });
+  it("mostra só os horários mais perto do pedido", () => {
+    const free = [
+      "2026-12-08T08:00",
+      "2026-12-08T13:00",
+      "2026-12-08T15:00",
+      "2026-12-09T14:00",
+      "2026-12-12T14:00",
+      "2026-12-08T19:00",
+    ].map((data_hora) => ({ data_hora }));
+    expect(
+      nearestSlots(free, "2026-12-07T14:00").map((s) => s.data_hora),
+    ).toEqual([
+      "2026-12-08T08:00",
+      "2026-12-08T13:00",
+      "2026-12-08T15:00",
+      "2026-12-08T19:00",
+    ]);
+    // No mesmo dia, as horas mais perto vêm antes das mais longe.
+    expect(
+      nearestSlots(free, "2026-12-08T14:00", 2).map((s) => s.data_hora),
+    ).toEqual(["2026-12-08T13:00", "2026-12-08T15:00"]);
   });
 });
