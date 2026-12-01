@@ -7,12 +7,15 @@
 --  - cupom de desconto fica "aplicado" (coupon_redemptions.used_at vazio) e só conta quando a
 --    primeira cobrança é aprovada ou, no cupom de 100%, quando o cartão é cadastrado
 --    (confirm_coupon_use, chamada pelo servidor);
---  - trocar de cupom de desconto antes de concluir descarta o anterior, que não foi usado.
+--  - trocar de cupom de desconto antes de concluir descarta o anterior, que não foi usado;
+--  - o cupom aplicado vale só por pouco tempo (clinics.pending_coupon_at; o servidor confere 1
+--    hora) e sai ao sair da conta: quem desistir e voltar depois digita o cupom de novo.
 --
 -- Pode rodar mais de uma vez.
 -- =====================================================================
 
 alter table public.coupon_redemptions add column if not exists used_at timestamptz;
+alter table public.clinics add column if not exists pending_coupon_at timestamptz;
 
 -- Já existentes: acesso conta; desconto só conta se não está mais pendente na clínica (foi
 -- consumido por uma assinatura).
@@ -107,7 +110,8 @@ begin
       delete from public.coupon_redemptions
        where coupon_id = v_pending and clinic_id = v_clinic and used_at is null;
     end if;
-    update public.clinics set pending_coupon_id = v_coupon.id where id = v_clinic;
+    update public.clinics set pending_coupon_id = v_coupon.id, pending_coupon_at = now()
+     where id = v_clinic;
     -- Só aplicado: conta como usado quando a assinatura é concluída (confirm_coupon_use).
     insert into public.coupon_redemptions (coupon_id, clinic_id)
     values (v_coupon.id, v_clinic)

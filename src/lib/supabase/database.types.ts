@@ -591,6 +591,7 @@ export type Database = {
           instagram_ai_active: boolean;
           is_internal: boolean;
           pending_coupon_id: string | null;
+          pending_coupon_at: string | null;
           name: string;
           past_conversations: string;
           reminder_by_email: boolean;
@@ -645,6 +646,7 @@ export type Database = {
           instagram_ai_active?: boolean;
           is_internal?: boolean;
           pending_coupon_id?: string | null;
+          pending_coupon_at?: string | null;
           name: string;
           past_conversations?: string;
           reminder_by_email?: boolean;
@@ -698,6 +700,7 @@ export type Database = {
           instagram_ai_active?: boolean;
           is_internal?: boolean;
           pending_coupon_id?: string | null;
+          pending_coupon_at?: string | null;
           name?: string;
           past_conversations?: string;
           reminder_by_email?: boolean;

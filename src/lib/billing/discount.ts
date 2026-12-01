@@ -2,7 +2,7 @@ import "server-only";
 
 import { getPaymentMode } from "@/lib/billing/config";
 import { updatePreapprovalAmount } from "@/lib/billing/mercadopago";
-import { discountedPrice } from "@/lib/billing/price";
+import { discountedPrice, pendingCouponValid } from "@/lib/billing/price";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 export { discountedPrice };
@@ -17,14 +17,15 @@ function mercadoPagoOn() {
   }
 }
 
-/** Cupom de desconto que a clínica aplicou e ainda não usou numa assinatura, ou null. */
+/** Cupom de desconto que a clínica aplicou há pouco e ainda não usou numa assinatura, ou null. */
 export async function pendingCoupon(admin: Admin, clinicId: string) {
   const { data: clinic } = await admin
     .from("clinics")
-    .select("pending_coupon_id")
+    .select("pending_coupon_id, pending_coupon_at")
     .eq("id", clinicId)
     .maybeSingle();
   if (!clinic?.pending_coupon_id) return null;
+  if (!pendingCouponValid(clinic.pending_coupon_at)) return null;
   const { data: coupon } = await admin
     .from("coupons")
     .select("id, code, kind, percent_off, months, plan_codes")

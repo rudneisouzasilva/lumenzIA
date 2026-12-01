@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path to public, extensions;
 
-select plan(33);
+select plan(34);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000cc001', 'dono@teste.local', '{}'),
@@ -127,6 +127,10 @@ select throws_ok(
 );
 reset role;
 select is((select uses from public.coupons where code = 'BEMVINDO10'), 0, 'aplicar sem concluir não gasta um uso');
+select ok(
+  (select pending_coupon_at > now() - interval '1 minute' from public.clinics where id = (select a from tests.ids)),
+  'guarda quando o cupom foi aplicado (vale por pouco tempo)'
+);
 select ok(
   public.confirm_coupon_use((select a from tests.ids), (select id from public.coupons where code = 'BEMVINDO10')),
   'assinatura concluída: o servidor marca o cupom como usado'
