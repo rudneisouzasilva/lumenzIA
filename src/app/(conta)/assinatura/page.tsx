@@ -234,7 +234,8 @@ async function SubscriptionView({
                 .map((p) => p.name)
                 .join(", ")}`
             : ""}
-          . O valor com desconto já aparece nos planos abaixo.
+          . O valor com desconto já aparece nos planos abaixo. O cupom vale por
+          1 hora: se sair sem assinar, é só digitá-lo de novo.
         </Notice>
       )}
       {priceChanges.length > 0 && (

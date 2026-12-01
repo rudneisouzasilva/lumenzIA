@@ -63,3 +63,14 @@ export function freeCouponPeriod(
     firstCharge: new Date(until.getTime() - 86_400_000).toISOString(),
   };
 }
+
+/**
+ * Quanto tempo um cupom de desconto aplicado continua valendo sem assinar. Quem sai e volta
+ * depois digita o cupom de novo.
+ */
+export const PENDING_COUPON_MS = 60 * 60 * 1000;
+
+/** O cupom aplicado ainda vale (aplicado há menos de PENDING_COUPON_MS)? */
+export function pendingCouponValid(appliedAt: string | null, now = Date.now()) {
+  return Boolean(appliedAt && now - Date.parse(appliedAt) < PENDING_COUPON_MS);
+}

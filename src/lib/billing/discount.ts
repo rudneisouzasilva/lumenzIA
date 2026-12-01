@@ -2,7 +2,7 @@ import "server-only";
 
 import { getPaymentMode } from "@/lib/billing/config";
 import { updatePreapprovalAmount } from "@/lib/billing/mercadopago";
-import { discountedPrice } from "@/lib/billing/price";
+import { discountedPrice, pendingCouponValid } from "@/lib/billing/price";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 export { discountedPrice };
@@ -17,14 +17,15 @@ function mercadoPagoOn() {
   }
 }
 
-/** Cupom de desconto que a clínica aplicou e ainda não usou numa assinatura, ou null. */
+/** Cupom de desconto que a clínica aplicou há pouco e ainda não usou numa assinatura, ou null. */
 export async function pendingCoupon(admin: Admin, clinicId: string) {
   const { data: clinic } = await admin
     .from("clinics")
-    .select("pending_coupon_id")
+    .select("pending_coupon_id, pending_coupon_at")
     .eq("id", clinicId)
     .maybeSingle();
   if (!clinic?.pending_coupon_id) return null;
+  if (!pendingCouponValid(clinic.pending_coupon_at)) return null;
   const { data: coupon } = await admin
     .from("coupons")
     .select("id, code, kind, percent_off, months, plan_codes")
@@ -38,6 +39,19 @@ export async function pendingCoupon(admin: Admin, clinicId: string) {
     months: coupon.months,
     planCodes: coupon.plan_codes,
   };
+}
+
+/** Marca o cupom como usado pela clínica (uma vez só; repetir não conta de novo). */
+export async function confirmCouponUse(
+  admin: Admin,
+  clinicId: string,
+  couponId: string,
+) {
+  const { error } = await admin.rpc("confirm_coupon_use", {
+    p_clinic_id: clinicId,
+    p_coupon_id: couponId,
+  });
+  if (error) console.error("[cupom] confirmar uso:", error.message);
 }
 
 /** O mesmo, só se vale para o plano escolhido. */
@@ -72,6 +86,8 @@ export async function afterApprovedPayment(
   if (!sub) return;
 
   if (sub.discount_coupon_id) {
+    // Só agora, com a assinatura concluída, o cupom conta como usado.
+    await confirmCouponUse(admin, sub.clinic_id, sub.discount_coupon_id);
     await admin
       .from("clinics")
       .update({ pending_coupon_id: null })

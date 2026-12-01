@@ -219,6 +219,30 @@ export async function updatePassword(input: unknown): Promise<FormResult> {
 export async function signOut() {
   if (isSupabaseConfigured) {
     const supabase = await createClient();
+    // Cupom de desconto aplicado e não usado sai junto: quem voltar digita de novo.
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      try {
+        const admin = createAdminClient();
+        const { data: owned } = await admin
+          .from("clinic_members")
+          .select("clinic_id")
+          .eq("user_id", user.id)
+          .eq("role", "owner");
+        if (owned?.length)
+          await admin
+            .from("clinics")
+            .update({ pending_coupon_id: null, pending_coupon_at: null })
+            .in(
+              "id",
+              owned.map((m) => m.clinic_id),
+            );
+      } catch (e) {
+        console.error("[sair] cupom:", (e as Error).message);
+      }
+    }
     await supabase.auth.signOut();
   }
   redirect("/entrar");

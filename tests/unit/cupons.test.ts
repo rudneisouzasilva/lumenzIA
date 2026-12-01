@@ -6,6 +6,7 @@ import {
   discountLabel,
   discountedPrice,
   freeCouponPeriod,
+  pendingCouponValid,
 } from "@/lib/billing/price";
 
 describe("preço com desconto", () => {
@@ -89,5 +90,16 @@ describe("cupom de 100%", () => {
       until: FREE_FOREVER_UNTIL,
       firstCharge: null,
     });
+  });
+});
+
+describe("cupom aplicado sem assinar", () => {
+  const now = Date.parse("2026-12-01T15:00:00Z");
+  it("vale por 1 hora", () => {
+    expect(pendingCouponValid("2026-12-01T14:10:00Z", now)).toBe(true);
+    expect(pendingCouponValid("2026-12-01T13:59:00Z", now)).toBe(false);
+  });
+  it("sem data (aplicado antes da mudança) não vale", () => {
+    expect(pendingCouponValid(null, now)).toBe(false);
   });
 });

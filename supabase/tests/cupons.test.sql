@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path to public, extensions;
 
-select plan(26);
+select plan(34);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000cc001', 'dono@teste.local', '{}'),
@@ -118,6 +118,31 @@ select ok(
 select throws_ok($$ select public.redeem_coupon('TESTE7') $$, '22023', null, 'o mesmo cupom não vale duas vezes');
 select throws_ok($$ select public.redeem_coupon('VIP50') $$, 'P0002', null, 'cupom aguardando aprovação não vale');
 select throws_ok($$ select * from public.admin_coupons() $$, '42501', null, 'a dona não vê a lista de cupons');
+
+-- Cupom de desconto só conta como usado quando a assinatura é concluída (0053)
+select is(public.redeem_coupon('BEMVINDO10'), 'desconto', 'a dona aplica um cupom de desconto');
+select throws_ok(
+  $$ select public.confirm_coupon_use((select a from tests.ids), gen_random_uuid()) $$,
+  '42501', null, 'a dona não marca o cupom como usado sozinha'
+);
+reset role;
+select is((select uses from public.coupons where code = 'BEMVINDO10'), 0, 'aplicar sem concluir não gasta um uso');
+select ok(
+  (select pending_coupon_at > now() - interval '1 minute' from public.clinics where id = (select a from tests.ids)),
+  'guarda quando o cupom foi aplicado (vale por pouco tempo)'
+);
+select ok(
+  public.confirm_coupon_use((select a from tests.ids), (select id from public.coupons where code = 'BEMVINDO10')),
+  'assinatura concluída: o servidor marca o cupom como usado'
+);
+select ok(
+  not public.confirm_coupon_use((select a from tests.ids), (select id from public.coupons where code = 'BEMVINDO10')),
+  'marcar de novo não conta duas vezes'
+);
+select is((select uses from public.coupons where code = 'BEMVINDO10'), 1, 'agora conta um uso');
+set local role authenticated;
+select tests.login('00000000-0000-0000-0000-00000000cc0a');
+select throws_ok($$ select public.redeem_coupon('BEMVINDO10') $$, '22023', null, 'depois de usado, não vale de novo');
 
 -- Dona da clínica B (já paga) não usa cupom de nova assinatura ----------
 select tests.login('00000000-0000-0000-0000-00000000cc0b');
