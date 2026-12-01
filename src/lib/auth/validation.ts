@@ -73,4 +73,5 @@ export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
 /** Resultado de uma Server Action de formulário. */
 export type FormResult =
-  { ok: true; message?: string } | { ok: false; error: string };
+  | { ok: true; message?: string }
+  | { ok: false; error: string; notRegistered?: boolean };

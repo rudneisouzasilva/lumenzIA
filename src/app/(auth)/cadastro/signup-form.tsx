@@ -39,7 +39,8 @@ export function SignUpForm({ plans }: { plans: PlanOption[] }) {
       fullName: "",
       clinicName: "",
       phone: "",
-      email: "",
+      // Vindo do login ("Não encontramos cadastro"): o e-mail já aparece preenchido.
+      email: search.get("email")?.trim().slice(0, 254) ?? "",
       password: "",
     },
   });

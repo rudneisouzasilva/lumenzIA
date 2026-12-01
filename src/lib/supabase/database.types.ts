@@ -2515,6 +2515,10 @@ export type Database = {
         };
         Returns: boolean;
       };
+      auth_email_registered: {
+        Args: { p_email: string };
+        Returns: boolean;
+      };
       attendance_inbox: {
         Args: { p_clinic_id: string };
         Returns: {
