@@ -8,6 +8,7 @@ import {
   phoneToSave,
 } from "@/lib/instagram/message-text";
 import { isTextLike, messageText } from "@/lib/whatsapp/message-text";
+import { nullableOptionals, parseArgs } from "@/lib/ai/provider";
 import { OFF_TOPIC_REPLY, parseReply } from "@/lib/ai/prompt";
 
 describe("telefone mandado pelo Direct do Instagram", () => {
@@ -178,5 +179,26 @@ describe("WhatsApp mandado no Direct vai para o contato", () => {
     expect(phoneToSave("123.456.789-09", null, asked)).toBeNull();
     expect(phoneToSave("12345678909", null, asked)).toBeNull();
     expect(phoneToSave("43996719900 ou 43988887777", null, asked)).toBeNull();
+  });
+});
+
+describe("chamada de ferramenta com campo vazio (null)", () => {
+  it("campos opcionais aceitam null; os obrigatórios não", () => {
+    const schema = nullableOptionals({
+      type: "object",
+      properties: {
+        telefone: { type: "string" },
+        agendamento_id: { type: "string" },
+      },
+      required: ["agendamento_id"],
+    }) as { properties: Record<string, { type: unknown }> };
+    expect(schema.properties.telefone.type).toEqual(["string", "null"]);
+    expect(schema.properties.agendamento_id.type).toBe("string");
+  });
+
+  it("null nos argumentos é o mesmo que não mandar o campo", () => {
+    expect(parseArgs('{"telefone": null, "profissional": "Ana"}')).toEqual({
+      profissional: "Ana",
+    });
   });
 });

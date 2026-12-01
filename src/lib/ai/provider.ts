@@ -416,6 +416,38 @@ function toCompatMessages(system: string, messages: LlmMessage[]) {
 const retryable = (status: number) =>
   status === 408 || status === 429 || status >= 500;
 
+/**
+ * O modelo às vezes manda null num campo opcional (ex.: telefone no Instagram, quando a pessoa
+ * ainda não informou o número), e o Groq recusa a chamada inteira com 400 "tool_use_failed".
+ * Os campos opcionais passam a aceitar null; o null é tirado ao ler os argumentos.
+ */
+export function nullableOptionals(schema: unknown): Record<string, unknown> {
+  const obj =
+    schema && typeof schema === "object"
+      ? (schema as Record<string, unknown>)
+      : { type: "object", properties: {} };
+  const properties = (obj.properties ?? {}) as Record<
+    string,
+    Record<string, unknown>
+  >;
+  const required = new Set((obj.required as string[] | undefined) ?? []);
+  return {
+    ...obj,
+    properties: Object.fromEntries(
+      Object.entries(properties).map(([key, prop]) => [
+        key,
+        required.has(key) || typeof prop.type !== "string"
+          ? prop
+          : { ...prop, type: [prop.type, "null"] },
+      ]),
+    ),
+  };
+}
+
+/** O modelo errou o formato da chamada de ferramenta: outra tentativa costuma acertar. */
+const badToolCall = (status: number, body: string) =>
+  status === 400 && /tool_use_failed|tool call validation failed/i.test(body);
+
 /** Quanto esperar num 429: o cabeçalho retry-after ou o "try again in 13.2s" do Groq. */
 const MAX_RATE_LIMIT_WAIT_MS = 20_000;
 function rateLimitWaitMs(response: Response, body: string) {
@@ -481,7 +513,8 @@ async function compatRequest(
       }
       const text = await response.text().catch(() => "");
       lastError = `${response.status}: ${text.slice(0, 300)}`;
-      if (!retryable(response.status)) break;
+      if (!retryable(response.status) && !badToolCall(response.status, text))
+        break;
       // Limite por minuto do provedor: espera o tempo que ele pede, se couber no atendimento.
       if (response.status === 429) {
         waitMs = rateLimitWaitMs(response, text);
@@ -495,11 +528,12 @@ async function compatRequest(
   throw new AiError(failure);
 }
 
-function parseArgs(raw: string | undefined): Record<string, unknown> {
+export function parseArgs(raw: string | undefined): Record<string, unknown> {
   try {
     const value = JSON.parse(raw || "{}");
+    // null num campo opcional é o mesmo que não mandar o campo.
     return value && typeof value === "object" && !Array.isArray(value)
-      ? value
+      ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null))
       : {};
   } catch {
     return {};
@@ -519,10 +553,7 @@ async function compatChat(request: ChatRequest): Promise<ChatResult> {
               function: {
                 name: t.name,
                 description: t.description,
-                parameters: t.parametersJsonSchema ?? {
-                  type: "object",
-                  properties: {},
-                },
+                parameters: nullableOptionals(t.parametersJsonSchema),
               },
             })),
           }
