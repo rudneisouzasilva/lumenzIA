@@ -16,12 +16,12 @@ const NAMES = [
   "sábado",
 ];
 const WEEKDAY =
-  "(segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)(-feira)?";
+  "(segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)([-\u2010\u2011]feira)?";
 
 /** Dia da semana certo, no mesmo estilo do original (maiúscula e "-feira"). */
 function rewrite(original: string, feira: string | undefined, day: number) {
   let name = NAMES[day];
-  if (feira && day >= 1 && day <= 5) name += feira;
+  if (feira && day >= 1 && day <= 5) name += "-feira";
   if (original[0] === original[0].toUpperCase()) {
     name = name[0].toUpperCase() + name.slice(1);
   }

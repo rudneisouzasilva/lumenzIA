@@ -35,8 +35,10 @@ import {
   allowedUrls,
   buildSystemPrompt,
   CLOSE_MARKER,
+  looksBroken,
   looksCut,
   parseReply,
+  professionalAlreadyAsked,
   type AssistantContext,
 } from "./prompt";
 import { fixWeekdays } from "./weekday-guard";
@@ -577,6 +579,10 @@ export async function generateReply({
     previousSummaries,
     channel,
     phoneKnown: !(agenda?.kind === "live" && agenda.contactPhone === null),
+    professionalAsked: professionalAlreadyAsked(
+      context.professionals.map((p) => p.name),
+      history,
+    ),
   });
   const tools: ToolDeclaration[] = [
     ...(agenda ? agendaTools(fields) : []),
@@ -705,10 +711,15 @@ export async function generateReply({
     messages.push({ role: "tool", results });
   }
 
-  // Às vezes o modelo devolve só o começo de uma frase ("Agendamento ag"): pede de novo uma
-  // vez e, se ainda vier cortada depois de marcar, confirma o agendamento com um texto pronto.
-  if (raw && looksCut(raw)) {
-    console.warn(`[ia] resposta cortada: ${JSON.stringify(raw.slice(0, 200))}`);
+  // Às vezes o modelo devolve só o começo de uma frase ("Agendamento ag") ou um monte de
+  // reticências e espaços invisíveis: pede de novo uma vez e, se ainda vier ruim depois de
+  // marcar, confirma o agendamento com um texto pronto. Resposta quebrada nunca vai ao paciente.
+  const bad = (text: string) => looksCut(text) || looksBroken(text);
+  if (raw && bad(raw)) {
+    const broken = looksBroken(raw);
+    console.warn(
+      `[ia] resposta ${broken ? "quebrada" : "cortada"}: ${JSON.stringify(raw.slice(0, 200))}`,
+    );
     const retry = await chat({
       system,
       messages,
@@ -718,11 +729,12 @@ export async function generateReply({
       deadline,
     }).catch(() => null);
     const closeMarker = CLOSE_MARKER.test(raw) ? "\n[[ENCERRAR]]" : "";
-    if (retry && !retry.calls.length && retry.text && !looksCut(retry.text)) {
+    if (retry && !retry.calls.length && retry.text && !bad(retry.text)) {
       raw = retry.text;
     } else {
       const confirmation = bookingConfirmation(toolCalls);
       if (confirmation) raw = confirmation + closeMarker;
+      else if (broken) raw = "";
     }
   }
 

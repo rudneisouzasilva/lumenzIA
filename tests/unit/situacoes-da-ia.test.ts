@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { brasiliaToUtc } from "@/lib/ai/agenda";
+import {
+  looksBroken,
+  parseReply,
+  professionalAlreadyAsked,
+  waitsForAnswer,
+} from "@/lib/ai/prompt";
+import { fixWeekdays } from "@/lib/ai/weekday-guard";
 import { withinOpeningHours } from "@/lib/ai/google-agenda";
 import { isTextLike, messageText } from "@/lib/whatsapp/message-text";
 
@@ -54,5 +61,101 @@ describe("foto e vídeo no WhatsApp", () => {
     expect(isTextLike({ type: "image", image: { caption: "  " } })).toBe(false);
     expect(isTextLike({ type: "audio" })).toBe(false);
     expect(isTextLike({ type: "sticker" })).toBe(false);
+  });
+});
+
+describe("encerrar só quando não espera resposta", () => {
+  it("ignora o encerramento quando a resposta termina com uma pergunta", () => {
+    expect(
+      parseReply(
+        "Excelente, Juliana. Poderia me informar seu WhatsApp com DDD?\n[[ENCERRAR]]",
+        [],
+      ).close,
+    ).toBe(false);
+    expect(
+      parseReply(
+        "Aceitamos Pix. Posso agendar sua avaliação? 😊\n[[ENCERRAR]]",
+        [],
+      ).close,
+    ).toBe(false);
+  });
+
+  it("mantém o encerramento na despedida ou sem pergunta", () => {
+    expect(
+      parseReply(
+        "Agendamento confirmado! Se for só isso, encerro em 10 minutos.\n[[ENCERRAR]]",
+        [],
+      ).close,
+    ).toBe(true);
+    expect(
+      parseReply("Pronto! Posso ajudar em algo mais?\n[[ENCERRAR]]", []).close,
+    ).toBe(true);
+    expect(waitsForAnswer("Tem mais alguma dúvida?")).toBe(false);
+    expect(waitsForAnswer("Qual horário prefere?")).toBe(true);
+  });
+});
+
+describe("pergunta do profissional só uma vez", () => {
+  const names = ["dr Guilherme Gatyssimo", "dra Sandra Belyssima"];
+  const ask = {
+    role: "model" as const,
+    text: "Com qual profissional prefere: dr Guilherme Gatyssimo ou dra Sandra Belyssima?",
+  };
+  it("avisa quando já perguntou e a pessoa não escolheu", () => {
+    expect(
+      professionalAlreadyAsked(names, [
+        { role: "user", text: "quero marcar" },
+        ask,
+        { role: "user", text: "quinta 9h" },
+      ]),
+    ).toBe(true);
+  });
+  it("não avisa quando a pessoa escolheu, nunca perguntou ou só há um profissional", () => {
+    expect(
+      professionalAlreadyAsked(names, [
+        ask,
+        { role: "user", text: "com a Sandra" },
+      ]),
+    ).toBe(false);
+    expect(
+      professionalAlreadyAsked(names, [{ role: "user", text: "oi" }]),
+    ).toBe(false);
+    expect(professionalAlreadyAsked(["dra Sandra"], [ask])).toBe(false);
+  });
+});
+
+describe("resposta quebrada e hífen do gpt-oss", () => {
+  it("reconhece a resposta degenerada", () => {
+    expect(
+      looksBroken(
+        "Remarquei ​   ​  ​  ​ ...  …\n\n...  ... ............\n\nThe answer is......…\n\nOops!...",
+      ),
+    ).toBe(true);
+    expect(
+      looksBroken(
+        "Pronto! Seu horário ficou marcado para sábado, 05/12, às 10:00...",
+      ),
+    ).toBe(false);
+  });
+  it("troca o hífen inseparável e corrige o dia da semana", () => {
+    // 01/12/2026 é terça.
+    const now = new Date("2026-12-01T15:00:00Z");
+    expect(fixWeekdays("quarta‑feira, 08/12, às 14:00", now)).toBe(
+      "terça-feira, 08/12, às 14:00",
+    );
+    expect(parseReply("Sexta‑feira às 15h", []).text).toBe(
+      "Sexta-feira às 15h",
+    );
+  });
+});
+
+describe("caracteres invisíveis do gpt-oss", () => {
+  it("vê a pergunta no fim mesmo com espaço invisível", () => {
+    expect(
+      parseReply("Gostaria de marcar a avaliação?​\n[[ENCERRAR]]", []).close,
+    ).toBe(false);
+  });
+  it("mantém emojis compostos", () => {
+    expect(parseReply("Oi! 👩‍⚕️", []).text).toBe("Oi! 👩‍⚕️");
   });
 });

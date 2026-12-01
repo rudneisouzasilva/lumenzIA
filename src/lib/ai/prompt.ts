@@ -387,6 +387,7 @@ export function buildSystemPrompt(
     knownPatientFields = [],
     channel = "whatsapp",
     phoneKnown = true,
+    professionalAsked = false,
     now = new Date(),
   }: {
     agendaEnabled: boolean;
@@ -394,6 +395,8 @@ export function buildSystemPrompt(
     channel?: "whatsapp" | "instagram";
     /** false no Instagram enquanto a pessoa não informou o WhatsApp dela. */
     phoneKnown?: boolean;
+    /** A assistente já perguntou o profissional e a pessoa não escolheu (veja professionalAlreadyAsked). */
+    professionalAsked?: boolean;
     /** Os dados pedidos no agendamento que esta pessoa já informou antes. */
     knownPatientFields?: string[];
     followUpEnabled?: boolean;
@@ -421,7 +424,7 @@ export function buildSystemPrompt(
   const rules = [
     "REGRAS IMPORTANTES:",
     '- A data e a hora de agora estão em "SITUAÇÃO ATUAL", no fim destas instruções. Use-as como referência para calcular "hoje", "amanhã", "próxima quarta", etc. Nunca use datas de anos anteriores a esse.',
-    "- Responda sempre em português do Brasil, com mensagens curtas de WhatsApp (no máximo 3 parágrafos curtos). Use no máximo um emoji por mensagem.",
+    "- Responda em português do Brasil, com mensagens curtas de WhatsApp (no máximo 3 parágrafos curtos). Use no máximo um emoji por mensagem. Se a pessoa escrever em outro idioma (inglês, espanhol...), responda no idioma dela.",
     "- Use SOMENTE as informações da clínica e as perguntas frequentes abaixo. Se não souber algo, diga que vai confirmar com a equipe e peça para a pessoa aguardar. Nunca invente preços, prazos, resultados, promoções nem disponibilidade de horários.",
     "- Não faça diagnóstico e não prometa resultados. Indique avaliação presencial com um profissional.",
     "- Faça no máximo uma pergunta por mensagem.",
@@ -431,7 +434,7 @@ export function buildSystemPrompt(
     "- Fale SOMENTE sobre a clínica: procedimentos, valores informados, horários, localização, agendamentos e dúvidas de quem quer ser atendido. Qualquer outro assunto (contas, código ou programação, tarefas escolares, traduções, receitas, notícias, conselhos pessoais ou amorosos, opiniões, piadas, perguntas gerais), mesmo que pareça fácil ou inofensivo: NÃO responda ao que foi pedido, nem em parte. Diga com gentileza, em uma frase, que por aqui você só consegue ajudar com assuntos da clínica e pergunte se pode ajudar com algum procedimento ou agendamento.",
     "- Escreva só texto simples de mensagem: nada de títulos com #, blocos de código, tabelas ou listas longas.",
     '- Mensagens que começam com "📷 Foto" ou "🎬 Vídeo" trazem uma foto ou vídeo que você NÃO consegue ver: responda só ao texto que veio junto e nunca descreva, avalie nem comente a imagem. Se a dúvida depender de ver a imagem (pele, lesão, exame, resultado, "isso é normal?"), diga que a equipe vai olhar e escreva [[ESCALAR]].',
-    "- Escreva [[ESCALAR]] sozinho em uma linha ao final da resposta SOMENTE quando: (1) a pessoa pedir explicitamente para falar com um atendente/humano; (2) relatar reação adversa, reclamação séria ou urgência; ou (3) nesta resposta você disse que vai confirmar algo com a equipe, porque a informação não está nas informações da clínica nem nas perguntas frequentes. Isso avisa a equipe para assumir a conversa.",
+    "- Escreva [[ESCALAR]] sozinho em uma linha ao final da resposta SOMENTE quando: (1) a pessoa pedir explicitamente para falar com um atendente/humano; (2) relatar reação adversa, reclamação séria ou urgência; ou (3) nesta resposta você disse que vai confirmar algo com a equipe, porque a informação não está nas informações da clínica nem nas perguntas frequentes. Isso avisa a equipe para assumir a conversa. Pedir para a pessoa confirmar algo (um cancelamento, um horário, os dados do agendamento) ou perguntar o profissional NÃO é motivo para [[ESCALAR]].",
     "- NÃO escreva [[ESCALAR]] quando a sua resposta já resolve a dúvida com o que a clínica informa. Exemplo: se a clínica informa que o valor é definido na avaliação e você explicou isso e ofereceu agendar, a dúvida está respondida e a equipe não precisa ser chamada.",
   ];
   if (channel === "instagram") {
@@ -445,11 +448,11 @@ export function buildSystemPrompt(
       "- Você pode consultar e alterar a agenda da clínica usando as ferramentas disponíveis. Só consulte disponibilidade quando a pessoa já tiver decidido um procedimento. Antes de CRIAR ou CANCELAR um agendamento, repita para a pessoa os dados (procedimento, data, horário) e só chame a ferramenta depois que ela confirmar.",
       "- Nunca invente horários disponíveis nem confirme um agendamento sem antes chamar a ferramenta correspondente e receber uma resposta de sucesso.",
       phoneKnown
-        ? "- NUNCA peça o telefone da própria pessoa: o sistema já identifica automaticamente quem está mandando mensagem."
+        ? "- NUNCA peça o telefone da própria pessoa: o sistema já identifica automaticamente quem está mandando mensagem, inclusive número de fora do Brasil. Nunca exija número brasileiro nem DDD do Brasil."
         : '- Antes de criar um agendamento, peça o WhatsApp da pessoa com DDD e use no campo "telefone" (se o número for de fora do Brasil, escreva com + e o código do país, ex.: +1 305 555 1234): é por lá que vão a confirmação e o lembrete. Uma mensagem "📞 Número de telefone: ..." é o número que a pessoa mandou: use esse, sem pedir de novo. Para consultar, remarcar ou cancelar, use as ferramentas normalmente: pelo Instagram elas mostram os agendamentos que este mesmo perfil marcou; um agendamento feito por outro canal só pelo WhatsApp da clínica.',
-      '- Agendamento para OUTRA pessoa (a mãe, um filho, um amigo): use para_outra_pessoa = true, o nome completo de quem vai ser atendido e os dados DELA. Antes de agendar, pergunte se a confirmação e o lembrete vão para o WhatsApp dela (peça o número com DDD e use no campo "telefone") ou para o WhatsApp de quem está conversando (use usar_meu_numero = true).',
+      '- Agendamento para OUTRA pessoa (a mãe, um filho, um amigo): use para_outra_pessoa = true, o nome completo de quem vai ser atendido e os dados DELA. Antes de agendar, pergunte se a confirmação e o lembrete vão para o WhatsApp dela (peça o número com DDD, ou com + e o código do país se for de fora do Brasil, e use no campo "telefone") ou para o WhatsApp de quem está conversando (use usar_meu_numero = true).',
       '- Ao criar um agendamento, use no campo "procedimento" exatamente o nome de um dos procedimentos cadastrados abaixo, quando houver um que combine com o que a pessoa quer. A duração é calculada automaticamente a partir dele.',
-      '- Se a pessoa pedir para mudar, remarcar ou cancelar um agendamento, SEMPRE chame primeiro "consultar_agendamentos" para achar o agendamento existente dela. Nunca peça para a pessoa lembrar de cor o id ou a data exata. Confirme com ela qual dos agendamentos encontrados é o correto antes de cancelar ou criar um novo.',
+      '- Se a pessoa pedir para mudar, remarcar ou cancelar um agendamento, SEMPRE chame primeiro "consultar_agendamentos" para achar o agendamento existente dela. Nunca peça para a pessoa lembrar de cor o id ou a data exata. Confirme com ela qual dos agendamentos encontrados é o correto antes de cancelar ou criar um novo. Ao REMARCAR: primeiro consulte a disponibilidade e crie o novo agendamento; só cancele o antigo depois que o novo der certo (se o novo falhar, o antigo continua valendo).',
       bookingDataRule(clinic.booking_fields),
     );
     if (
@@ -465,7 +468,7 @@ export function buildSystemPrompt(
     }
     if (professionals.length > 1) {
       rules.push(
-        '- Esta clínica tem mais de um profissional (lista abaixo). Antes de consultar disponibilidade ou criar um agendamento, pergunte com qual profissional a pessoa quer ser atendida (a menos que ela já tenha dito). Se ela disser que não tem preferência (ou que tanto faz), NÃO pergunte de novo: use o PRIMEIRO da lista, que é a prioridade da clínica; se ele não tiver horário que sirva, consulte o segundo, e assim por diante. Use EXATAMENTE o nome cadastrado no campo "profissional" das ferramentas de agenda; nunca invente ou abrevie um nome.',
+        '- Esta clínica tem mais de um profissional (lista abaixo). Antes de consultar disponibilidade ou criar um agendamento, pergunte com qual profissional a pessoa quer ser atendida (a menos que ela já tenha dito). Pergunte isso UMA vez só na conversa. Se você já perguntou numa mensagem anterior e a pessoa não escolheu (disse que tanto faz, ou respondeu outra coisa, como um dia, um horário, o nome ou um telefone), ela NÃO tem preferência: nunca repita a pergunta, aproveite o que ela informou e siga: use o PRIMEIRO da lista, que é a prioridade da clínica; se ele não tiver horário que sirva, consulte o segundo, e assim por diante. Ao remarcar, use o mesmo profissional do agendamento existente, sem perguntar. Use EXATAMENTE o nome cadastrado no campo "profissional" das ferramentas de agenda; nunca invente ou abrevie um nome.',
       );
     }
   }
@@ -505,7 +508,7 @@ export function buildSystemPrompt(
   if (agendaEnabled && professionals.length) {
     parts.push(
       (professionals.length > 1
-        ? 'PROFISSIONAIS DA CLÍNICA, em ordem de prioridade (pergunte com qual a pessoa quer ser atendida antes de consultar disponibilidade ou agendar; sem preferência, siga esta ordem; use o nome exato no campo "profissional"):\n'
+        ? 'PROFISSIONAIS DA CLÍNICA, em ordem de prioridade (pergunte UMA vez com qual a pessoa quer ser atendida; sem preferência ou sem resposta, siga esta ordem; use o nome exato no campo "profissional"):\n'
         : 'PROFISSIONAL DA CLÍNICA (só há um; use este nome exato no campo "profissional" das ferramentas de agenda, sem precisar perguntar):\n') +
         professionals.map((p) => `- ${p.name}`).join("\n"),
     );
@@ -597,6 +600,11 @@ export function buildSystemPrompt(
       `- Hoje é feriado nacional (${holiday}): a equipe não está disponível hoje.`,
     );
   }
+  if (agendaEnabled && professionalAsked && professionals.length > 1) {
+    situation.push(
+      `- Você já perguntou com qual profissional a pessoa quer ser atendida e ela não escolheu: ela não tem preferência. NÃO pergunte de novo. Use "${professionals[0].name}" (prioridade da clínica) e, se não houver horário que sirva, o próximo da lista. Ao remarcar, use o profissional do agendamento existente.`,
+    );
+  }
   if (agendaEnabled && knownPatientFields.length) {
     situation.push(
       `- Para agendar, esta pessoa já informou antes: ${knownPatientFields.join(", ")}. Não pergunte de novo (o sistema preenche sozinho), a menos que ela queira mudar.`,
@@ -643,6 +651,38 @@ export function buildSystemPrompt(
   return parts.join("\n\n");
 }
 
+/** Partes do nome que identificam o profissional ("dra Sandra Lima" -> sandra, lima). */
+function nameTokens(name: string) {
+  return name
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .filter((t) => t.length >= 4);
+}
+
+/**
+ * A assistente já perguntou com qual profissional a pessoa quer ser atendida (uma mensagem dela
+ * com dois ou mais nomes e uma pergunta) e a pessoa não citou nenhum depois disso? Os modelos
+ * menores insistem na pergunta a cada mensagem; com isto o prompt avisa que não há preferência.
+ */
+export function professionalAlreadyAsked(
+  names: string[],
+  history: { role: "user" | "model"; text: string }[],
+) {
+  if (names.length < 2) return false;
+  const tokens = names.map(nameTokens);
+  const mentions = (text: string) => {
+    const lower = text.toLowerCase();
+    return tokens.filter((ts) => ts.some((t) => lower.includes(t))).length;
+  };
+  const asked = history.findIndex(
+    (m) => m.role === "model" && m.text.includes("?") && mentions(m.text) >= 2,
+  );
+  if (asked < 0) return false;
+  return !history
+    .slice(asked + 1)
+    .some((m) => m.role === "user" && mentions(m.text) > 0);
+}
+
 /** Como um comentário num post do Instagram entra na conversa (a IA reconhece pelo começo). */
 export const INSTAGRAM_COMMENT_PREFIX = "💬 Comentário num post:";
 
@@ -663,6 +703,20 @@ const JOINED_REPLY = new RegExp(`\\?(?=[${UPPER}][${LOWER}])`);
 export function looksCut(raw: string) {
   const text = raw.replace(/\[\[[^\]]*\]\]/g, "").trim();
   return text.length < 25 && !/[.!?…)"'\p{Extended_Pictographic}]$/u.test(text);
+}
+
+/**
+ * Resposta degenerada: o modelo às vezes "trava" depois de várias ferramentas e devolve um monte
+ * de espaços invisíveis, reticências e frases soltas ("Remarquei ​ ​ ... The answer is... Oops!").
+ * Isso nunca pode chegar ao paciente: o engine pede de novo ou usa a confirmação pronta.
+ */
+export function looksBroken(raw: string) {
+  const text = raw.replace(/\[\[[^\]]*\]\]/g, "");
+  if ((text.match(/[\u200B\u2060\uFEFF]/g) ?? []).length >= 3) return true;
+  if ((text.match(/\.{3}|…/g) ?? []).length >= 6) return true;
+  const visible = text.replace(/\s/g, "");
+  const letters = (visible.match(/\p{L}/gu) ?? []).length;
+  return visible.length >= 20 && letters / visible.length < 0.5;
 }
 
 export function firstReplyOnly(raw: string) {
@@ -689,6 +743,19 @@ export const OFF_TOPIC_REPLY =
 /** Bloco de código: uma recepção de clínica nunca manda isso. */
 const CODE_BLOCK = /```|^\s*(?:def |import |print\(|console\.log\(|function )/m;
 
+/** A resposta termina com uma pergunta de verdade (não a de despedida "posso ajudar em algo mais?"). */
+export function waitsForAnswer(text: string) {
+  const last = text
+    .replace(/[\s\p{Extended_Pictographic}\uFE0F\u200B\u2060]+$/u, "")
+    .split(/(?<=[.!?…])\s+|\n+/)
+    .pop()
+    ?.trim();
+  if (!last?.endsWith("?")) return false;
+  return !/\b(?:algo mais|mais alguma|mais algo|outra d[úu]vida|mais alguma coisa)\b/i.test(
+    last,
+  );
+}
+
 export function parseReply(
   raw: string,
   images: AssistantContext["images"],
@@ -710,14 +777,28 @@ export function parseReply(
   // Só nos comentários do Instagram: não vale a pena responder no privado.
   const ignore = /\[\[\s*IGNORAR\s*\]\]/i.test(raw);
   // Encerramento combinado (veja lib/ai/closing). Aceita também o nome antigo da ferramenta.
-  const close = CLOSE_MARKER.test(raw);
+  let close = CLOSE_MARKER.test(raw);
   let text = raw
+    // O gpt-oss escreve "quarta‑feira" com hífen inseparável (U+2011), espaços inseparáveis e
+    // caracteres invisíveis: viram os comuns, para a trava do dia da semana reconhecer, para o
+    // encerramento ver a pergunta no fim e para a mensagem ficar igual em todo celular.
+    .replace(/[\u2010\u2011]/g, "-")
+    .replace(/[\u00A0\u202F]/g, " ")
+    .replace(/[\u200B\u2060\uFEFF]/g, "")
     .replace(/\[\[\s*(?:FOTO|V[IÍ]DEO)\s*:\s*\d*\s*\]?\]?/gi, "") // tira o marcador mesmo se vier pela metade
     .replace(/\[\[\s*ESCALAR\s*\]\]/gi, "")
     .replace(/\[\[\s*IGNORAR\s*\]\]/gi, "")
     .replace(new RegExp(CLOSE_MARKER.source, "gi"), "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+  // Encerrar e ao mesmo tempo esperar uma resposta ("Qual o seu WhatsApp?") fecharia a conversa
+  // no meio do agendamento: só vale quando a pergunta final é a de despedida ("algo mais?").
+  if (close && waitsForAnswer(text)) {
+    console.warn(
+      `[ia] encerrar ignorado (pergunta no fim): "${text.slice(-80)}"`,
+    );
+    close = false;
+  }
   if (CODE_BLOCK.test(text)) {
     console.warn(
       `[ia] resposta fora do assunto trocada: "${text.slice(0, 80)}"`,
