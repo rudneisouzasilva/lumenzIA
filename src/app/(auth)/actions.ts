@@ -90,15 +90,22 @@ export async function signIn(
 export async function signUp(
   input: unknown,
   planCode?: string,
+  couponCode?: string,
 ): Promise<FormResult> {
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) return invalid();
   if (!isSupabaseConfigured) return notConfigured;
 
   const { email, password, fullName, clinicName, phone } = parsed.data;
-  const next = planCode
-    ? `/assinatura?plano=${encodeURIComponent(planCode)}`
-    : "/assinatura";
+  // Cupom do link de cadastro (/cadastro?cupom=CÓDIGO): aparece pronto para usar na assinatura.
+  const coupon = couponCode
+    ?.trim()
+    .toUpperCase()
+    .match(/^[A-Z0-9-]{3,30}$/)?.[0];
+  const query = new URLSearchParams();
+  if (planCode) query.set("plano", planCode);
+  if (coupon) query.set("cupom", coupon);
+  const next = query.size ? `/assinatura?${query}` : "/assinatura";
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
@@ -110,6 +117,7 @@ export async function signUp(
         full_name: fullName,
         clinic_name: clinicName,
         phone: normalizeTypedPhone(phone),
+        ...(coupon ? { coupon_code: coupon } : {}),
       },
     },
   });

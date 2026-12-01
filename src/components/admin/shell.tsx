@@ -20,6 +20,7 @@ import {
   PanelLeftOpen,
   Presentation,
   Tags,
+  TicketPercent,
   Rocket,
   ScrollText,
   ShieldCheck,
@@ -52,6 +53,12 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         href: "/admin/vendas",
         label: "Vendas",
         icon: Handshake,
+        area: "vendas",
+      },
+      {
+        href: "/admin/cupons",
+        label: "Cupons",
+        icon: TicketPercent,
         area: "vendas",
       },
       {

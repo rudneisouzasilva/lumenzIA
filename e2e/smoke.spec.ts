@@ -64,6 +64,7 @@ const ADMIN = [
   "/admin/acessos",
   "/admin/auditoria",
   "/admin/avisos",
+  "/admin/cupons",
   "/admin/equipe",
   "/admin/faturamento",
   "/admin/lancamento",
@@ -176,6 +177,7 @@ test("admin só com Faturamento: as outras abas não abrem nem somem do menu à 
   for (const name of [
     "Clientes",
     "Vendas",
+    "Cupons",
     "Planos",
     "Cortesias",
     "Quem acessa",

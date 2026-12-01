@@ -19,7 +19,9 @@ import { signUp } from "../actions";
 type PlanOption = { code: string; name: string; priceCents: number };
 
 export function SignUpForm({ plans }: { plans: PlanOption[] }) {
-  const planCode = useSearchParams().get("plano") ?? undefined;
+  const search = useSearchParams();
+  const planCode = search.get("plano") ?? undefined;
+  const couponCode = search.get("cupom")?.toUpperCase() ?? undefined;
   const plan = plans.find((p) => p.code === planCode);
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function SignUpForm({ plans }: { plans: PlanOption[] }) {
   const onSubmit = handleSubmit((values) => {
     setError(null);
     startTransition(async () => {
-      const result = await signUp(values, plan?.code);
+      const result = await signUp(values, plan?.code, couponCode);
       if (!result) return;
       if (result.ok) setSentTo(values.email);
       else setError(result.error);
@@ -108,6 +110,13 @@ export function SignUpForm({ plans }: { plans: PlanOption[] }) {
               <span className="text-muted-foreground">
                 {formatPrice(plan.priceCents)}/mês
               </span>
+            </div>
+          )}
+          {couponCode && (
+            <div className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+              <Sparkles className="size-4 text-primary" />
+              Cupom <strong>{couponCode}</strong>: você usa logo depois de criar
+              a conta.
             </div>
           )}
           <FormAlert message={error} />

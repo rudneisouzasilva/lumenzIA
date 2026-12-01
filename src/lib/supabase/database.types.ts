@@ -590,6 +590,7 @@ export type Database = {
           is_active: boolean;
           instagram_ai_active: boolean;
           is_internal: boolean;
+          pending_coupon_id: string | null;
           name: string;
           past_conversations: string;
           reminder_by_email: boolean;
@@ -643,6 +644,7 @@ export type Database = {
           is_active?: boolean;
           instagram_ai_active?: boolean;
           is_internal?: boolean;
+          pending_coupon_id?: string | null;
           name: string;
           past_conversations?: string;
           reminder_by_email?: boolean;
@@ -695,6 +697,7 @@ export type Database = {
           is_active?: boolean;
           instagram_ai_active?: boolean;
           is_internal?: boolean;
+          pending_coupon_id?: string | null;
           name?: string;
           past_conversations?: string;
           reminder_by_email?: boolean;
@@ -1724,6 +1727,171 @@ export type Database = {
           },
         ];
       };
+      seller_limits: {
+        Row: {
+          user_id: string;
+          max_percent: number;
+          max_months: number;
+          max_grant_days: number;
+          max_active_coupons: number;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          user_id: string;
+          max_percent?: number;
+          max_months?: number;
+          max_grant_days?: number;
+          max_active_coupons?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          user_id?: string;
+          max_percent?: number;
+          max_months?: number;
+          max_grant_days?: number;
+          max_active_coupons?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [];
+      };
+      coupons: {
+        Row: {
+          id: string;
+          code: string;
+          kind: string;
+          grant_days: number | null;
+          grant_plan_id: number | null;
+          percent_off: number | null;
+          months: number | null;
+          plan_codes: string[] | null;
+          expires_at: string | null;
+          max_uses: number | null;
+          uses: number;
+          status: string;
+          note: string;
+          created_by: string | null;
+          created_at: string;
+          decided_by: string | null;
+          decided_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          code: string;
+          kind: string;
+          grant_days?: number | null;
+          grant_plan_id?: number | null;
+          percent_off?: number | null;
+          months?: number | null;
+          plan_codes?: string[] | null;
+          expires_at?: string | null;
+          max_uses?: number | null;
+          uses?: number;
+          status?: string;
+          note?: string;
+          created_by?: string | null;
+          created_at?: string;
+          decided_by?: string | null;
+          decided_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          code?: string;
+          kind?: string;
+          grant_days?: number | null;
+          grant_plan_id?: number | null;
+          percent_off?: number | null;
+          months?: number | null;
+          plan_codes?: string[] | null;
+          expires_at?: string | null;
+          max_uses?: number | null;
+          uses?: number;
+          status?: string;
+          note?: string;
+          created_by?: string | null;
+          created_at?: string;
+          decided_by?: string | null;
+          decided_at?: string | null;
+        };
+        Relationships: [];
+      };
+      coupon_redemptions: {
+        Row: {
+          id: string;
+          coupon_id: string;
+          clinic_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          coupon_id: string;
+          clinic_id: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          coupon_id?: string;
+          clinic_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      discounts: {
+        Row: {
+          id: string;
+          clinic_id: string;
+          kind: string;
+          percent: number | null;
+          months: number | null;
+          days: number | null;
+          plan_id: number | null;
+          note: string;
+          status: string;
+          error: string | null;
+          requested_by: string | null;
+          decided_by: string | null;
+          decided_at: string | null;
+          applied_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          clinic_id: string;
+          kind: string;
+          percent?: number | null;
+          months?: number | null;
+          days?: number | null;
+          plan_id?: number | null;
+          note?: string;
+          status?: string;
+          error?: string | null;
+          requested_by?: string | null;
+          decided_by?: string | null;
+          decided_at?: string | null;
+          applied_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          clinic_id?: string;
+          kind?: string;
+          percent?: number | null;
+          months?: number | null;
+          days?: number | null;
+          plan_id?: number | null;
+          note?: string;
+          status?: string;
+          error?: string | null;
+          requested_by?: string | null;
+          decided_by?: string | null;
+          decided_at?: string | null;
+          applied_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       sales_followups: {
         Row: {
           assigned_to: string | null;
@@ -1871,6 +2039,11 @@ export type Database = {
           clinic_id: string;
           created_at: string;
           current_period_end: string | null;
+          discount_percent: number | null;
+          discount_months: number | null;
+          discount_started_at: string | null;
+          discount_coupon_id: string | null;
+          discount_id: string | null;
           current_period_start: string | null;
           grant_note: string | null;
           granted_by: string | null;
@@ -1892,6 +2065,11 @@ export type Database = {
           clinic_id: string;
           created_at?: string;
           current_period_end?: string | null;
+          discount_percent?: number | null;
+          discount_months?: number | null;
+          discount_started_at?: string | null;
+          discount_coupon_id?: string | null;
+          discount_id?: string | null;
           current_period_start?: string | null;
           grant_note?: string | null;
           granted_by?: string | null;
@@ -1912,6 +2090,11 @@ export type Database = {
           clinic_id?: string;
           created_at?: string;
           current_period_end?: string | null;
+          discount_percent?: number | null;
+          discount_months?: number | null;
+          discount_started_at?: string | null;
+          discount_coupon_id?: string | null;
+          discount_id?: string | null;
           current_period_start?: string | null;
           grant_note?: string | null;
           granted_by?: string | null;
@@ -2148,6 +2331,111 @@ export type Database = {
           p_sold_by: string | null;
         };
         Returns: undefined;
+      };
+      admin_seller_limits_get: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          unlimited: boolean;
+          max_percent: number;
+          max_months: number;
+          max_grant_days: number;
+          max_active_coupons: number;
+        }[];
+      };
+      admin_seller_limits_all: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          user_id: string;
+          max_percent: number;
+          max_months: number;
+          max_grant_days: number;
+          max_active_coupons: number;
+        }[];
+      };
+      admin_seller_limits_set: {
+        Args: {
+          p_user_id: string;
+          p_max_percent: number;
+          p_max_months: number;
+          p_max_grant_days: number;
+          p_max_active_coupons: number;
+        };
+        Returns: undefined;
+      };
+      admin_coupon_create: {
+        Args: {
+          p_code: string;
+          p_kind: string;
+          p_percent: number | null;
+          p_months: number | null;
+          p_grant_days: number | null;
+          p_grant_plan_code: string | null;
+          p_plan_codes: string[] | null;
+          p_expires_at: string | null;
+          p_max_uses: number | null;
+          p_note: string;
+        };
+        Returns: string;
+      };
+      admin_coupon_set_status: {
+        Args: { p_id: string; p_status: string };
+        Returns: undefined;
+      };
+      admin_coupons: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          id: string;
+          code: string;
+          kind: string;
+          grant_days: number | null;
+          grant_plan_name: string | null;
+          percent_off: number | null;
+          months: number | null;
+          plan_codes: string[] | null;
+          expires_at: string | null;
+          max_uses: number | null;
+          uses: number;
+          status: string;
+          note: string;
+          created_by: string | null;
+          created_by_name: string | null;
+          created_at: string;
+          paying: number;
+        }[];
+      };
+      redeem_coupon: { Args: { p_code: string }; Returns: string };
+      admin_discount_request: {
+        Args: {
+          p_clinic_id: string;
+          p_kind: string;
+          p_percent: number | null;
+          p_months: number | null;
+          p_days: number | null;
+          p_note: string;
+        };
+        Returns: { id: string; status: string }[];
+      };
+      admin_discount_decide: {
+        Args: { p_id: string; p_approve: boolean };
+        Returns: undefined;
+      };
+      admin_discounts: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          id: string;
+          clinic_id: string;
+          clinic_name: string;
+          kind: string;
+          percent: number | null;
+          months: number | null;
+          days: number | null;
+          note: string;
+          status: string;
+          error: string | null;
+          requested_by: string | null;
+          requested_by_name: string | null;
+          created_at: string;
+        }[];
       };
       panel_seen: { Args: Record<PropertyKey, never>; Returns: undefined };
       admin_set_internal: {

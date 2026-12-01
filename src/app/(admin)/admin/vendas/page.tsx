@@ -17,6 +17,7 @@ import {
   type TeamOption,
 } from "@/components/admin/sales-board";
 import { PageHeader, PanelSkeleton } from "@/components/painel/page";
+import { toSellerLimits } from "@/lib/admin/coupons";
 import { getAdminContext } from "@/lib/admin/context";
 import { isContactDue, salesStage, usageGaps } from "@/lib/admin/sales";
 
@@ -51,16 +52,19 @@ const monthKey = (iso: string | number) =>
 
 async function Sales() {
   const { supabase, user, areas } = await getAdminContext("vendas");
-  const [salesRes, teamRes] = await Promise.all([
+  const [salesRes, teamRes, limitsRes] = await Promise.all([
     supabase.rpc("admin_sales"),
     supabase
       .from("profiles")
       .select("id, full_name")
       .eq("is_admin", true)
       .order("full_name"),
+    supabase.rpc("admin_seller_limits_get"),
   ]);
   if (salesRes.error) throw new Error(salesRes.error.message);
   if (teamRes.error) throw new Error(teamRes.error.message);
+  if (limitsRes.error) throw new Error(limitsRes.error.message);
+  const limits = toSellerLimits(limitsRes.data?.[0]);
 
   const now = currentTime();
   const team: TeamOption[] = teamRes.data.map((p) => ({
@@ -180,7 +184,7 @@ async function Sales() {
           </>
         )}
       </div>
-      <SalesBoard rows={rows} team={team} me={user.id} />
+      <SalesBoard rows={rows} team={team} me={user.id} limits={limits} />
     </div>
   );
 }

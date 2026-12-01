@@ -12,10 +12,13 @@ import {
   Save,
   Search,
   Smartphone,
+  TicketPercent,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { saveSalesFollowup } from "@/app/(admin)/admin/vendas/actions";
+import { DiscountForm } from "@/components/admin/coupons";
+import type { SellerLimits } from "@/lib/admin/coupons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -91,14 +94,20 @@ export function SalesBoard({
   rows,
   team,
   me,
+  limits,
 }: {
   rows: SalesRow[];
   team: TeamOption[];
   me: string;
+  limits: SellerLimits;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("todas");
-  const [open, setOpen] = useState<string | null>(null);
+  /** Linha aberta e o que está aberto nela (acompanhamento ou desconto). */
+  const [open, setOpen] = useState<{
+    id: string;
+    panel: "acompanhar" | "desconto";
+  } | null>(null);
 
   const filters = useMemo(() => {
     const list: {
@@ -216,7 +225,17 @@ export function SalesBoard({
               r.periodEnd && (r.stage === "cortesia" || r.stage === "cancelou")
                 ? daysUntil(r.periodEnd)
                 : null;
-            const expanded = open === r.id;
+            const expanded = open?.id === r.id && open.panel === "acompanhar";
+            const discountOpen = open?.id === r.id && open.panel === "desconto";
+            // Desconto para quem paga com renovação ativa; dias grátis para quem ainda não paga.
+            const discountKind =
+              r.stage === "pagante"
+                ? "desconto"
+                : r.stage === "nao_assinou" ||
+                    r.stage === "cortesia" ||
+                    r.stage === "vencida"
+                  ? "dias"
+                  : null;
             return (
               <li key={r.id} className="p-4 sm:px-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -335,10 +354,33 @@ export function SalesBoard({
                         </a>
                       </Button>
                     )}
+                    {discountKind && (
+                      <Button
+                        size="sm"
+                        variant={discountOpen ? "secondary" : "ghost"}
+                        onClick={() =>
+                          setOpen(
+                            discountOpen
+                              ? null
+                              : { id: r.id, panel: "desconto" },
+                          )
+                        }
+                        aria-expanded={discountOpen}
+                      >
+                        <TicketPercent />
+                        {discountKind === "desconto"
+                          ? "Desconto"
+                          : "Liberar dias"}
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant={expanded ? "secondary" : "ghost"}
-                      onClick={() => setOpen(expanded ? null : r.id)}
+                      onClick={() =>
+                        setOpen(
+                          expanded ? null : { id: r.id, panel: "acompanhar" },
+                        )
+                      }
                       aria-expanded={expanded}
                     >
                       Acompanhar
@@ -356,6 +398,14 @@ export function SalesBoard({
                     row={r}
                     team={team}
                     onSaved={() => setOpen(null)}
+                  />
+                )}
+                {discountOpen && discountKind && (
+                  <DiscountForm
+                    clinicId={r.id}
+                    paying={discountKind === "desconto"}
+                    limits={limits}
+                    onDone={() => setOpen(null)}
                   />
                 )}
               </li>
