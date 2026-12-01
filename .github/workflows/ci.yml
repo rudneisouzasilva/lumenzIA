@@ -38,9 +38,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # Versão fixa: "latest" consulta a API do GitHub e falha quando ela limita as chamadas
+      # ("rate limit exceeded"). Para atualizar, troque o número.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.4.0
       - run: npm ci
       - name: Supabase local
         run: |
