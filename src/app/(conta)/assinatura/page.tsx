@@ -113,6 +113,14 @@ async function SubscriptionView({
   const resumePlan = resume
     ? plans.find((p) => p.code === resume.plans?.code)
     : undefined;
+  // Acesso liberado (por exemplo, cupom de 100%) com o cartão já cadastrado: a primeira
+  // cobrança sai sozinha quando o acesso liberado termina.
+  const scheduledCharge = active?.is_grant
+    ? findScheduledResume(subs, active.id)
+    : null;
+  const scheduledPlan = scheduledCharge
+    ? plans.find((p) => p.code === scheduledCharge.plans?.code)
+    : undefined;
   const isOwner = clinic.role === "owner";
 
   // Cupons: o de desconto já aplicado (esperando a assinatura) e o sugerido pelo link do cadastro.
@@ -195,6 +203,16 @@ async function SubscriptionView({
         </p>
       </div>
 
+      {params["cupom-gratis"] === "ativado" && active?.is_grant && (
+        <Notice
+          icon={<TicketPercent className="size-5 text-primary" />}
+          title="Cupom ativado"
+        >
+          {scheduledCharge
+            ? `Seu plano está liberado sem cobrança até ${formatDate(active.current_period_end!)}. O cartão ficou cadastrado e a primeira cobrança só sai nessa data.`
+            : "Seu plano está liberado sem cobrança."}
+        </Notice>
+      )}
       {params.senha === "alterada" && (
         <Notice
           icon={<KeyRound className="size-5 text-primary" />}
@@ -250,10 +268,27 @@ async function SubscriptionView({
         <ActiveSubscription
           sub={active}
           canCancel={
-            isOwner && !active.is_grant && active.status !== "cancelled"
+            isOwner &&
+            (active.is_grant
+              ? Boolean(scheduledCharge)
+              : active.status !== "cancelled")
           }
           resumed={Boolean(resume)}
         />
+      )}
+      {active && scheduledCharge && (
+        <Notice
+          icon={<CheckCircle2 className="size-5 text-emerald-600" />}
+          title="Cartão cadastrado"
+        >
+          Quando o acesso liberado terminar, em{" "}
+          {formatDate(active.current_period_end!)}, a assinatura do{" "}
+          {scheduledCharge.plans?.name ?? "plano"} começa sozinha
+          {scheduledPlan
+            ? `, com a primeira cobrança de ${formatPrice(scheduledPlan.priceCents)}`
+            : ""}
+          . Nada é cobrado antes disso.
+        </Notice>
       )}
       {canChangePlan && active.plans && (
         <ChangePlan
@@ -267,7 +302,7 @@ async function SubscriptionView({
           payerEmail={user.email ?? ""}
         />
       )}
-      {active?.is_grant && mode && isOwner && (
+      {active?.is_grant && !scheduledCharge && mode && isOwner && (
         <div id="trocar-plano" className="scroll-mt-24 space-y-4">
           <div>
             <h2 className="font-display text-xl font-semibold">
@@ -463,8 +498,9 @@ function ActiveSubscription({
           </p>
           {granted && (
             <p className="mt-2 text-sm text-muted-foreground">
-              Liberado pela equipe LumenzIA, sem cobrança. Termina sozinho nessa
-              data.
+              {sub.grant_note?.startsWith("Cupom ")
+                ? `Liberado pelo ${sub.grant_note.replace("Cupom ", "cupom ")}, sem cobrança até essa data.`
+                : "Liberado pela equipe LumenzIA, sem cobrança. Termina sozinho nessa data."}
             </p>
           )}
           {inGrace && (

@@ -40,3 +40,26 @@ export function reminderDue(
   const remindFrom = Date.parse(effectiveAt) - 7 * 86_400_000;
   return now >= remindFrom && Date.parse(noticeAt) < remindFrom;
 }
+
+/** Fim do acesso "para sempre" de um cupom de 100% sem prazo. */
+export const FREE_FOREVER_UNTIL = "2099-12-31T23:59:59Z";
+
+/**
+ * Período grátis de um cupom de 100% por `months` meses. Começa quando termina o acesso que a
+ * clínica já tem (`accessEnds`: dias liberados, ou período pago de quem cancelou), para ela não
+ * perder nada. A primeira cobrança sai um dia antes do fim, para o acesso não parar enquanto o
+ * Mercado Pago processa. Sem prazo, não há cobrança nenhuma.
+ */
+export function freeCouponPeriod(
+  months: number | null,
+  accessEnds: number[] = [],
+  now = Date.now(),
+) {
+  if (!months) return { until: FREE_FOREVER_UNTIL, firstCharge: null };
+  const until = new Date(Math.max(now, ...accessEnds));
+  until.setUTCMonth(until.getUTCMonth() + months);
+  return {
+    until: until.toISOString(),
+    firstCharge: new Date(until.getTime() - 86_400_000).toISOString(),
+  };
+}

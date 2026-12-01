@@ -29,12 +29,19 @@ export function CardCheckout({
   publicKey,
   plan,
   payerEmail,
+  freeMonths = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   publicKey: string;
+  /** Preço que vai para a cobrança mensal (já com o desconto do cupom, se houver). */
   plan: Plan;
   payerEmail: string;
+  /**
+   * Cupom de 100% por N meses: `plan.priceCents` é o preço cheio, que só começa a ser cobrado
+   * depois dos meses grátis. Nada é cobrado agora.
+   */
+  freeMonths?: number | null;
 }) {
   const { resolvedTheme } = useTheme();
   const [ready, setReady] = useState(false);
@@ -59,12 +66,15 @@ export function CardCheckout({
     >
       <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-lg">
         <DialogTitle>
-          {plan.name} por {formatPrice(plan.priceCents)}/mês
+          {freeMonths
+            ? `${plan.name} grátis por ${freeMonths} ${freeMonths === 1 ? "mês" : "meses"}`
+            : `${plan.name} por ${formatPrice(plan.priceCents)}/mês`}
         </DialogTitle>
         <DialogDescription className="flex items-start gap-2">
           <Lock className="mt-0.5 size-4 shrink-0 text-primary" />
-          Os dados do cartão vão direto para o Mercado Pago. A cobrança se
-          repete todo mês no mesmo cartão, e você cancela quando quiser.
+          {freeMonths
+            ? `Nada é cobrado agora. O cartão fica cadastrado no Mercado Pago e a primeira cobrança, de ${formatPrice(plan.priceCents)}, só sai quando o período grátis terminar. Depois, ela se repete todo mês, e você cancela quando quiser.`
+            : "Os dados do cartão vão direto para o Mercado Pago. A cobrança se repete todo mês no mesmo cartão, e você cancela quando quiser."}
         </DialogDescription>
         {error && (
           <p

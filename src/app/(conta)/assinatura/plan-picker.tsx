@@ -53,10 +53,14 @@ export function PlanPicker({
   const [cardOpen, setCardOpen] = useState(false);
   const plan = plans.find((p) => p.code === selected);
   const planPrice = plan ? priceOf(plan) : 0;
+  // Cupom de 100%: grátis pelos meses do cupom (o cartão fica cadastrado para depois) ou para
+  // sempre, sem cartão.
+  const free = Boolean(plan && plan.priceCents > 0 && planPrice === 0);
+  const freeMonths = free ? (discount?.months ?? null) : null;
 
   const checkout = () => {
     if (!plan) return;
-    if (cardPublicKey && !testMode) {
+    if (cardPublicKey && !testMode && !(free && !freeMonths)) {
       setCardOpen(true);
       return;
     }
@@ -157,9 +161,13 @@ export function PlanPicker({
           ) : (
             <span className="flex items-center gap-2">
               <Lock className="size-4 text-primary" />
-              {cardPublicKey
-                ? "Pague com cartão de crédito, sem precisar de conta no Mercado Pago. Renovação mensal, cancele quando quiser."
-                : "Pagamento seguro pelo Mercado Pago. Renovação mensal, cancele quando quiser."}
+              {free
+                ? freeMonths
+                  ? "Nada é cobrado agora. Cadastre o cartão: a primeira cobrança só sai quando os meses grátis do cupom terminarem."
+                  : "Com este cupom, o plano sai de graça enquanto você assinar."
+                : cardPublicKey
+                  ? "Pague com cartão de crédito, sem precisar de conta no Mercado Pago. Renovação mensal, cancele quando quiser."
+                  : "Pagamento seguro pelo Mercado Pago. Renovação mensal, cancele quando quiser."}
             </span>
           )}
           {disabledReason && (
@@ -175,9 +183,13 @@ export function PlanPicker({
           className="w-full sm:w-auto"
         >
           {pending && <Loader2 className="animate-spin" />}
-          {plan
-            ? `Assinar ${plan.name} por ${formatPrice(planPrice)}/mês`
-            : "Escolha um plano"}
+          {!plan
+            ? "Escolha um plano"
+            : free
+              ? freeMonths
+                ? `Ativar ${plan.name}: ${freeMonths} ${freeMonths === 1 ? "mês grátis" : "meses grátis"}`
+                : `Ativar ${plan.name} grátis`
+              : `Assinar ${plan.name} por ${formatPrice(planPrice)}/mês`}
         </Button>
       </div>
       <WhatsappFeesNote />
@@ -186,8 +198,9 @@ export function PlanPicker({
           open={cardOpen}
           onOpenChange={setCardOpen}
           publicKey={cardPublicKey}
-          plan={{ ...plan, priceCents: planPrice }}
+          plan={free ? plan : { ...plan, priceCents: planPrice }}
           payerEmail={payerEmail}
+          freeMonths={freeMonths}
         />
       )}
     </section>
