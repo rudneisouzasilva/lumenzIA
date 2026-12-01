@@ -7,6 +7,7 @@ import {
   phonesInText,
 } from "@/lib/instagram/message-text";
 import { isTextLike, messageText } from "@/lib/whatsapp/message-text";
+import { OFF_TOPIC_REPLY, parseReply } from "@/lib/ai/prompt";
 
 describe("telefone mandado pelo Direct do Instagram", () => {
   it("acha o número no texto que a pessoa digitou", () => {
@@ -135,5 +136,21 @@ describe("contato compartilhado no WhatsApp", () => {
     const msg = { type: "contacts", contacts: [{}] };
     expect(messageText(msg)).toBe("👤 Contato");
     expect(isTextLike(msg)).toBe(false);
+  });
+});
+
+describe("assistente fora do assunto da clínica", () => {
+  it("resposta com código vira a frase de volta ao assunto", () => {
+    const r = parseReply(
+      '```python\n# Soma de 2026 + 2026\nresultado = 2026 + 2026\nprint("O resultado é:", resultado)\n```',
+      [],
+    );
+    expect(r.text).toBe(OFF_TOPIC_REPLY);
+  });
+
+  it("título de Markdown some, o texto fica", () => {
+    expect(parseReply("# Horários\nAbrimos às 9h.", []).text).toBe(
+      "Horários\nAbrimos às 9h.",
+    );
   });
 });
