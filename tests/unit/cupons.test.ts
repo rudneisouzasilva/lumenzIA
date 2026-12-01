@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { couponBenefit, limitsText, toSellerLimits } from "@/lib/admin/coupons";
-import { discountLabel, discountedPrice } from "@/lib/billing/price";
+import {
+  FREE_FOREVER_UNTIL,
+  discountLabel,
+  discountedPrice,
+  freeCouponPeriod,
+} from "@/lib/billing/price";
 
 describe("preço com desconto", () => {
   it("arredonda ao centavo", () => {
@@ -64,5 +69,25 @@ describe("cupons e margem", () => {
         }),
       ),
     ).toMatch(/não tem limite/);
+  });
+});
+
+describe("cupom de 100%", () => {
+  const now = Date.parse("2026-12-01T14:00:00Z");
+  it("12 meses grátis: cobra no dia anterior ao fim", () => {
+    const p = freeCouponPeriod(12, [], now);
+    expect(p.until).toBe("2027-12-01T14:00:00.000Z");
+    expect(p.firstCharge).toBe("2027-11-30T14:00:00.000Z");
+  });
+  it("começa depois do acesso que a clínica já tem", () => {
+    const grantEnd = Date.parse("2026-12-15T00:00:00Z");
+    const p = freeCouponPeriod(3, [grantEnd, 0], now);
+    expect(p.until).toBe("2027-03-15T00:00:00.000Z");
+  });
+  it("sem prazo: grátis enquanto assinar, sem cobrança", () => {
+    expect(freeCouponPeriod(null, [], now)).toEqual({
+      until: FREE_FOREVER_UNTIL,
+      firstCharge: null,
+    });
   });
 });

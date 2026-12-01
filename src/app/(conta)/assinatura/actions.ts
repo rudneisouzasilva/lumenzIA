@@ -25,6 +25,7 @@ import {
   discountedPrice,
   pendingCouponFor,
 } from "@/lib/billing/discount";
+import { freeCouponPeriod } from "@/lib/billing/price";
 import { formatDate } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -106,20 +107,32 @@ async function createPendingSubscription(planCode: string) {
   const admin = createAdminClient();
   // Cupom de desconto aplicado antes: vale para este plano? A cobrança já sai com desconto.
   const coupon = await pendingCouponFor(admin, clinic.id, planCode);
+
+  // Cupom de 100%: nada é cobrado durante o período do cupom. O acesso entra na hora (como um
+  // acesso liberado) e o cartão fica cadastrado numa assinatura pelo preço cheio, cuja primeira
+  // cobrança só sai quando o período grátis acaba. Sem prazo ("enquanto assinar"), não há
+  // cobrança nenhuma, então não pede cartão.
+  const free =
+    coupon && coupon.percent >= 100
+      ? freePeriod(subs, coupon.months, paid?.status === "cancelled")
+      : null;
+
   const { data: sub, error } = await admin
     .from("subscriptions")
     .insert({
       clinic_id: clinic.id,
       plan_id: plan.id,
       status: "pending",
-      ...(coupon
-        ? {
-            discount_percent: coupon.percent,
-            discount_months: coupon.months,
-            discount_started_at: new Date().toISOString(),
-            discount_coupon_id: coupon.id,
-          }
-        : {}),
+      ...(coupon && free
+        ? { discount_coupon_id: coupon.id }
+        : coupon
+          ? {
+              discount_percent: coupon.percent,
+              discount_months: coupon.months,
+              discount_started_at: new Date().toISOString(),
+              discount_coupon_id: coupon.id,
+            }
+          : {}),
     })
     .select("id")
     .single();
@@ -127,6 +140,24 @@ async function createPendingSubscription(planCode: string) {
     console.error("[assinatura] criar:", error.message);
     return {
       error: fail("Não foi possível iniciar a assinatura. Tente de novo."),
+    };
+  }
+  if (free) {
+    return {
+      mode,
+      user,
+      plan,
+      admin,
+      subscriptionId: sub.id,
+      startDate: free.firstCharge,
+      returnPath: "/assinatura?cupom-gratis=ativado",
+      free: {
+        ...free,
+        clinicId: clinic.id,
+        planId: plan.id,
+        couponId: coupon!.id,
+        couponCode: coupon!.code,
+      },
     };
   }
   return {
@@ -142,7 +173,80 @@ async function createPendingSubscription(planCode: string) {
     returnPath: startDate
       ? "/assinatura?renovacao=reativada"
       : `/pagamento?assinatura=${sub.id}`,
+    free: null,
   };
+}
+
+/** Período grátis do cupom de 100%, depois do acesso que a clínica já tem. */
+function freePeriod(
+  subs: Awaited<ReturnType<typeof getClinicSubscriptions>>,
+  months: number | null,
+  includePaid: boolean,
+) {
+  const ends = subs
+    .filter((s) => s.status !== "pending" && (s.is_grant || includePaid))
+    .map((s) => (s.current_period_end ? Date.parse(s.current_period_end) : 0));
+  return { ...freeCouponPeriod(months, ends), months };
+}
+
+/**
+ * Libera o acesso do cupom de 100% (estende o acesso liberado que já existir) e tira o cupom da
+ * lista de pendentes. O vendedor do cupom é registrado na primeira cobrança de verdade.
+ */
+async function activateFreePeriod(
+  admin: ReturnType<typeof createAdminClient>,
+  free: {
+    until: string;
+    clinicId: string;
+    planId: number;
+    couponId: string;
+    couponCode: string;
+  },
+) {
+  const { data: coupon } = await admin
+    .from("coupons")
+    .select("created_by")
+    .eq("id", free.couponId)
+    .maybeSingle();
+  const { data: grants } = await admin
+    .from("subscriptions")
+    .select("id, current_period_end")
+    .eq("clinic_id", free.clinicId)
+    .eq("is_grant", true)
+    .gt("current_period_end", new Date().toISOString())
+    .order("current_period_end", { ascending: false })
+    .limit(1);
+  const note = `Cupom ${free.couponCode}`;
+  if (grants?.[0]) {
+    await admin
+      .from("subscriptions")
+      .update({
+        plan_id: free.planId,
+        current_period_end: free.until,
+        grant_note: note,
+      })
+      .eq("id", grants[0].id)
+      .throwOnError();
+  } else {
+    await admin
+      .from("subscriptions")
+      .insert({
+        clinic_id: free.clinicId,
+        plan_id: free.planId,
+        status: "authorized",
+        is_grant: true,
+        current_period_start: new Date().toISOString(),
+        current_period_end: free.until,
+        grant_note: note,
+        granted_by: coupon?.created_by ?? null,
+      })
+      .throwOnError();
+  }
+  await admin
+    .from("clinics")
+    .update({ pending_coupon_id: null })
+    .eq("id", free.clinicId)
+    .eq("pending_coupon_id", free.couponId);
 }
 
 /**
@@ -152,8 +256,32 @@ async function createPendingSubscription(planCode: string) {
 export async function startCheckout(planCode: string): Promise<FormResult> {
   const ctx = await createPendingSubscription(planCode);
   if ("error" in ctx) return ctx.error!;
-  const { mode, user, plan, admin, subscriptionId, startDate, returnPath } =
-    ctx;
+  const {
+    mode,
+    user,
+    plan,
+    admin,
+    subscriptionId,
+    startDate,
+    returnPath,
+    free,
+  } = ctx;
+
+  // Cupom de 100% sem prazo: nunca há cobrança, então não passa pelo Mercado Pago.
+  if (free && !free.firstCharge) {
+    try {
+      await activateFreePeriod(admin, free);
+      await admin
+        .from("subscriptions")
+        .update({ status: "cancelled" })
+        .eq("id", subscriptionId);
+    } catch (e) {
+      console.error("[assinatura] cupom 100%:", (e as Error).message);
+      return fail("Não foi possível ativar o cupom. Tente de novo.");
+    }
+    redirect(returnPath);
+  }
+
   if (mode === "mock") {
     // Modo de teste: a renovação fica marcada, sem cobrança nenhuma.
     if (startDate)
@@ -161,7 +289,20 @@ export async function startCheckout(planCode: string): Promise<FormResult> {
         .from("subscriptions")
         .update({ status: "authorized" })
         .eq("id", subscriptionId);
+    if (free) await activateFreePeriod(admin, free);
     redirect(returnPath);
+  }
+
+  // Cupom de 100% com prazo pelo Mercado Pago: o cartão é cadastrado no formulário da LumenzIA
+  // (subscribeWithCard), para o acesso só entrar com o cartão já autorizado.
+  if (free) {
+    await admin
+      .from("subscriptions")
+      .update({ status: "cancelled" })
+      .eq("id", subscriptionId);
+    return fail(
+      "Para usar este cupom, cadastre o cartão no formulário desta página.",
+    );
   }
 
   let initPoint: string;
@@ -211,7 +352,8 @@ export async function subscribeWithCard(input: unknown): Promise<FormResult> {
   const v = parsed.data;
   const ctx = await createPendingSubscription(v.planCode);
   if ("error" in ctx) return ctx.error!;
-  const { mode, plan, admin, subscriptionId, startDate, returnPath } = ctx;
+  const { mode, plan, admin, subscriptionId, startDate, returnPath, free } =
+    ctx;
   if (mode !== "mercadopago") redirect(returnPath);
 
   try {
@@ -229,6 +371,7 @@ export async function subscribeWithCard(input: unknown): Promise<FormResult> {
       .update({ mp_preapproval_id: preapproval.id, status: "authorized" })
       .eq("id", subscriptionId)
       .throwOnError();
+    if (free) await activateFreePeriod(admin, free);
   } catch (e) {
     console.error("[assinatura] cartão:", (e as Error).message);
     // A tentativa não vira assinatura: some da lista para não ficar uma pendente sem dono.
@@ -293,12 +436,28 @@ export async function cancelRenewal(): Promise<FormResult> {
   const ctx = await requireOwner();
   if ("error" in ctx) return ctx.error!;
 
-  const active = pickActiveSubscription(
-    await getClinicSubscriptions(ctx.supabase, ctx.clinic.id),
-  );
+  const subs = await getClinicSubscriptions(ctx.supabase, ctx.clinic.id);
+  const active = pickActiveSubscription(subs);
   if (!active) return fail("Não há assinatura ativa para cancelar.");
   if (active.is_grant) {
-    return fail("Este acesso foi liberado pela equipe e não se renova.");
+    // Acesso liberado com o cartão já cadastrado para depois (cupom de 100%): cancela a
+    // cobrança agendada. O acesso liberado continua até o fim.
+    const scheduled = findScheduledResume(subs, active.id);
+    if (!scheduled)
+      return fail("Este acesso foi liberado pela equipe e não se renova.");
+    try {
+      if (getPaymentMode() === "mercadopago" && scheduled.mp_preapproval_id)
+        await cancelPreapproval(scheduled.mp_preapproval_id);
+      await createAdminClient()
+        .from("subscriptions")
+        .update({ status: "cancelled" })
+        .eq("id", scheduled.id)
+        .throwOnError();
+    } catch (e) {
+      console.error("[assinatura] cancelar agendada:", (e as Error).message);
+      return fail("Não foi possível cancelar agora. Tente de novo.");
+    }
+    return { ok: true };
   }
   if (active.status === "cancelled") return { ok: true };
 
