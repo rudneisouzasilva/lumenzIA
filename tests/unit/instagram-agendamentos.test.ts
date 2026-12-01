@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { forOther, otherPersonBlock, sameAppointmentId } from "@/lib/ai/engine";
+import { samePatientName } from "@/lib/ai/patient-name";
 
 describe("agendamento para outra pessoa", () => {
   const live = {
@@ -60,5 +61,27 @@ describe("agendamento marcado por este perfil", () => {
     );
     expect(sameAppointmentId("cal@group::ev123", "ev999")).toBe(false);
     expect(sameAppointmentId("cal@group::ev123", "")).toBe(false);
+  });
+});
+
+describe("avaliação de outra pessoa no mesmo número", () => {
+  it("nome da mesma pessoa, com ou sem sobrenome do meio e acento", () => {
+    expect(samePatientName("Regiane Silva", "Regiane de Souza Silva")).toBe(
+      true,
+    );
+    expect(
+      samePatientName("RÉGIANE de souza silva", "Regiane Souza Silva"),
+    ).toBe(true);
+    expect(samePatientName("Regiane", "Regiane de Souza Silva")).toBe(true);
+  });
+
+  it("outra pessoa não conta", () => {
+    expect(samePatientName("Rudnei Silva", "Regiane de Souza Silva")).toBe(
+      false,
+    );
+    expect(samePatientName("Regiane Oliveira", "Regiane de Souza Silva")).toBe(
+      false,
+    );
+    expect(samePatientName("", "Regiane")).toBe(false);
   });
 });

@@ -6,6 +6,7 @@ import { formatDate, formatDateTime, normalizePhone } from "@/lib/format";
 import type { Database } from "@/lib/supabase/database.types";
 
 import { brasiliaToUtc, type AgendaResult } from "./agenda";
+import { samePatientName } from "./patient-name";
 
 /**
  * Avaliação obrigatória
@@ -86,10 +87,10 @@ export async function checkEvaluation(
         .throwOnError()
     : { data: [] };
 
-  const { data: rows } = contacts.length
+  const { data: logged } = contacts.length
     ? await admin
         .from("appointment_log")
-        .select("procedure_name, starts_at")
+        .select("procedure_name, starts_at, appointment_id")
         .eq("clinic_id", clinicId)
         .in(
           "contact_id",
@@ -100,6 +101,34 @@ export async function checkEvaluation(
         .limit(100)
         .throwOnError()
     : { data: [] };
+
+  // O mesmo número pode ter agendamentos de mais de uma pessoa (a mãe marcada no WhatsApp do
+  // filho). Para outra pessoa, só contam os agendamentos com o nome dela; para quem conversa,
+  // não contam os que foram marcados para outra pessoa.
+  const forOther =
+    params.para_outra_pessoa === true || params.para_outra_pessoa === "true";
+  const ids = logged
+    .map((r) => r.appointment_id)
+    .filter((id): id is number => id !== null);
+  const { data: appointments } = ids.length
+    ? await admin
+        .from("appointments")
+        .select("id, patient_name, for_other")
+        .in("id", ids)
+        .throwOnError()
+    : { data: [] };
+  const byId = new Map(appointments.map((a) => [a.id, a]));
+  const rows = logged.filter((r) => {
+    const appt =
+      r.appointment_id === null ? undefined : byId.get(r.appointment_id);
+    if (forOther) {
+      return (
+        Boolean(appt) &&
+        samePatientName(appt!.patient_name, params.nome_paciente)
+      );
+    }
+    return !appt?.for_other;
+  });
 
   // Se a clínica escolheu qual avaliação vale para este procedimento, só ela conta.
   const required = services.find((s) =>

@@ -81,6 +81,16 @@ const AGENDA_TOOLS = [
           description:
             "Só quando o atendimento for para OUTRA pessoa: o telefone dela. Omita para a própria pessoa.",
         },
+        para_outra_pessoa: {
+          type: "boolean",
+          description:
+            "true quando quem vai ser atendido não é quem está conversando (ex.: a mãe, um filho).",
+        },
+        nome_paciente: {
+          type: "string",
+          description:
+            "Com para_outra_pessoa: o nome completo de quem vai ser atendido (para conferir se essa pessoa já fez a avaliação).",
+        },
         data_inicio: {
           type: "string",
           description: "Data inicial da busca, formato AAAA-MM-DD.",
