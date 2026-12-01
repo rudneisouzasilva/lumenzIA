@@ -42,6 +42,7 @@ import {
   isStoryMention,
   phoneFromAttachments,
   phonesInText,
+  phoneToSave,
   type InstagramAttachment,
 } from "./message-text";
 
@@ -314,6 +315,13 @@ async function handleMessage(
     .eq("id", conversation.id)
     .throwOnError();
   await saveProfile(admin, gate.sender, conversation.contact_id, from);
+  await savePhone(
+    admin,
+    conversation.contact_id,
+    conversation.id,
+    msg?.text ?? "",
+    cardPhone,
+  );
 
   if (OPT_OUT.test(body.trim()) && conversation.contact_id) {
     if ((await markOptedOut(admin, conversation.contact_id)) && gate.sender) {
@@ -342,6 +350,49 @@ async function handleMessage(
   }
 
   await answerWithAi(admin, clinic, gate, conversation, from, body, null);
+}
+
+/**
+ * A pessoa mandou o WhatsApp dela no Direct: o número vai para o contato já agora, mesmo que ela
+ * não agende (assim a clínica consegue chamar depois pelo WhatsApp, em "Contatos a fazer"). Se
+ * outro contato da clínica já tiver esse número, nada muda (veja link_instagram_phone).
+ */
+async function savePhone(
+  admin: Admin,
+  contactId: string | null,
+  conversationId: number,
+  text: string,
+  cardPhone: string | null,
+) {
+  if (!contactId || (!cardPhone && !text.trim())) return;
+  try {
+    const { data: contact } = await admin
+      .from("contacts")
+      .select("phone")
+      .eq("id", contactId)
+      .single()
+      .throwOnError();
+    if (contact.phone) return;
+    const { data: previous } = await admin
+      .from("messages")
+      .select("content")
+      .eq("conversation_id", conversationId)
+      .in("role", ["model", "staff"])
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .throwOnError();
+    const phone = phoneToSave(text, cardPhone, previous?.content ?? null);
+    if (!phone) return;
+    const { error } = await admin.rpc("link_instagram_phone", {
+      p_contact_id: contactId,
+      p_phone: phone,
+    });
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    console.error("[instagram] telefone do contato:", (e as Error).message);
+  }
 }
 
 /** Os telefones das mensagens da pessoa nos últimos 2 minutos. */

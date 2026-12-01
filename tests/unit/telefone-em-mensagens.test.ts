@@ -5,6 +5,7 @@ import {
   instagramText,
   phoneFromAttachments,
   phonesInText,
+  phoneToSave,
 } from "@/lib/instagram/message-text";
 import { isTextLike, messageText } from "@/lib/whatsapp/message-text";
 import { OFF_TOPIC_REPLY, parseReply } from "@/lib/ai/prompt";
@@ -152,5 +153,30 @@ describe("assistente fora do assunto da clínica", () => {
     expect(parseReply("# Horários\nAbrimos às 9h.", []).text).toBe(
       "Horários\nAbrimos às 9h.",
     );
+  });
+});
+
+describe("WhatsApp mandado no Direct vai para o contato", () => {
+  const asked =
+    "Para confirmar, informe seu nome completo e o telefone com DDD.";
+
+  it("guarda o número que responde ao pedido", () => {
+    expect(
+      phoneToSave("Guilherme Marques da Silva 43996719900", null, asked),
+    ).toBe("5543996719900");
+    expect(phoneToSave("(43) 3333-4444", null, asked)).toBe("554333334444");
+    expect(phoneToSave("+1 305 555 1234", null, asked)).toBe("13055551234");
+  });
+
+  it("o cartão do Instagram vale sempre", () => {
+    expect(phoneToSave("", "5543996719900", null)).toBe("5543996719900");
+  });
+
+  it("sem pedido de telefone, CPF ou vários números: não guarda", () => {
+    expect(phoneToSave("43996719900", null, "Qual procedimento?")).toBeNull();
+    expect(phoneToSave("43996719900", null, null)).toBeNull();
+    expect(phoneToSave("123.456.789-09", null, asked)).toBeNull();
+    expect(phoneToSave("12345678909", null, asked)).toBeNull();
+    expect(phoneToSave("43996719900 ou 43988887777", null, asked)).toBeNull();
   });
 });
