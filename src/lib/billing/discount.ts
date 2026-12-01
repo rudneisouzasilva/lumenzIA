@@ -40,6 +40,19 @@ export async function pendingCoupon(admin: Admin, clinicId: string) {
   };
 }
 
+/** Marca o cupom como usado pela clínica (uma vez só; repetir não conta de novo). */
+export async function confirmCouponUse(
+  admin: Admin,
+  clinicId: string,
+  couponId: string,
+) {
+  const { error } = await admin.rpc("confirm_coupon_use", {
+    p_clinic_id: clinicId,
+    p_coupon_id: couponId,
+  });
+  if (error) console.error("[cupom] confirmar uso:", error.message);
+}
+
 /** O mesmo, só se vale para o plano escolhido. */
 export async function pendingCouponFor(
   admin: Admin,
@@ -72,6 +85,8 @@ export async function afterApprovedPayment(
   if (!sub) return;
 
   if (sub.discount_coupon_id) {
+    // Só agora, com a assinatura concluída, o cupom conta como usado.
+    await confirmCouponUse(admin, sub.clinic_id, sub.discount_coupon_id);
     await admin
       .from("clinics")
       .update({ pending_coupon_id: null })

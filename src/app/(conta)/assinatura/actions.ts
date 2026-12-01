@@ -22,6 +22,7 @@ import {
 } from "@/lib/billing/subscription";
 import {
   afterApprovedPayment,
+  confirmCouponUse,
   discountedPrice,
   pendingCouponFor,
 } from "@/lib/billing/discount";
@@ -242,6 +243,7 @@ async function activateFreePeriod(
       })
       .throwOnError();
   }
+  await confirmCouponUse(admin, free.clinicId, free.couponId);
   await admin
     .from("clinics")
     .update({ pending_coupon_id: null })

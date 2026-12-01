@@ -1883,18 +1883,21 @@ export type Database = {
           coupon_id: string;
           clinic_id: string;
           created_at: string;
+          used_at: string | null;
         };
         Insert: {
           id?: string;
           coupon_id: string;
           clinic_id: string;
           created_at?: string;
+          used_at?: string | null;
         };
         Update: {
           id?: string;
           coupon_id?: string;
           clinic_id?: string;
           created_at?: string;
+          used_at?: string | null;
         };
         Relationships: [];
       };
@@ -2464,6 +2467,10 @@ export type Database = {
         }[];
       };
       redeem_coupon: { Args: { p_code: string }; Returns: string };
+      confirm_coupon_use: {
+        Args: { p_clinic_id: string; p_coupon_id: string };
+        Returns: boolean;
+      };
       admin_discount_request: {
         Args: {
           p_clinic_id: string;
