@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { forOther, otherPersonBlock } from "@/lib/ai/engine";
+import { forOther, otherPersonBlock, sameAppointmentId } from "@/lib/ai/engine";
 
 describe("agendamento para outra pessoa", () => {
   const live = {
@@ -49,5 +49,16 @@ describe("agendamento para outra pessoa", () => {
 
   it("para a própria pessoa, nada muda", () => {
     expect(otherPersonBlock(live, "criar_agendamento", {})).toBeNull();
+  });
+});
+
+describe("agendamento marcado por este perfil", () => {
+  it("id do Google (agenda::evento) bate com o id curto ou completo", () => {
+    expect(sameAppointmentId("cal@group::ev123", "ev123")).toBe(true);
+    expect(sameAppointmentId("cal@group::ev123", "cal@group::ev123")).toBe(
+      true,
+    );
+    expect(sameAppointmentId("cal@group::ev123", "ev999")).toBe(false);
+    expect(sameAppointmentId("cal@group::ev123", "")).toBe(false);
   });
 });

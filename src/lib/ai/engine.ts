@@ -272,6 +272,141 @@ async function loadUpcomingAppointments(
 const samePhone = (a: unknown, b: string) =>
   normalizePhone(String(a ?? "")) === normalizePhone(b);
 
+type LinkedAppointment = {
+  id: string;
+  telefone: string;
+  data_hora: string;
+  procedimento: string;
+  profissional: string;
+  nome_paciente: string;
+};
+
+/**
+ * Os próximos agendamentos que a IA marcou nas conversas deste contato (inclusive para outra
+ * pessoa, no número dela). Só eles podem ser vistos e cancelados sem conferir o número.
+ */
+async function linkedAppointments(
+  contactId: string | null,
+): Promise<LinkedAppointment[]> {
+  if (!contactId) return [];
+  const admin = createAdminClient();
+  const { data: conversations, error } = await admin
+    .from("conversations")
+    .select("id")
+    .eq("contact_id", contactId);
+  if (error || !conversations.length) {
+    if (error) console.error("[agenda] conversas do contato:", error.message);
+    return [];
+  }
+  const { data, error: apptError } = await admin
+    .from("appointments")
+    .select(
+      "external_ref, contact_phone, starts_at, procedure_name, professional_name, patient_name",
+    )
+    .in(
+      "conversation_id",
+      conversations.map((c) => c.id),
+    )
+    .eq("status", "agendado")
+    .gt("starts_at", new Date().toISOString())
+    .not("external_ref", "is", null)
+    .order("starts_at")
+    .limit(10);
+  if (apptError) {
+    console.error("[agenda] agendamentos do contato:", apptError.message);
+    return [];
+  }
+  return data.map((a) => ({
+    id: a.external_ref!,
+    telefone: a.contact_phone,
+    data_hora: utcToBrasilia(new Date(a.starts_at)),
+    procedimento: a.procedure_name,
+    profissional: a.professional_name,
+    nome_paciente: a.patient_name,
+  }));
+}
+
+/** O item como a IA vê (sem o número, que pode ser de outra pessoa). */
+const publicItem = (a: LinkedAppointment) => ({
+  id: a.id,
+  data_hora: a.data_hora,
+  procedimento: a.procedimento,
+  profissional: a.profissional,
+  nome_paciente: a.nome_paciente,
+});
+
+/** Junta à consulta pelo número os agendamentos marcados nas conversas deste contato. */
+function withLinked(
+  result: AgendaResult,
+  linked: LinkedAppointment[],
+): AgendaResult {
+  const list = (result as { agendamentos?: unknown }).agendamentos;
+  if (!Array.isArray(list) || !linked.length) return result;
+  const extra = linked
+    .filter(
+      (l) =>
+        !list.some((a: { id?: unknown }) => sameAppointmentId(a?.id, l.id)),
+    )
+    .map(publicItem);
+  return extra.length
+    ? { ...result, agendamentos: [...list, ...extra] }
+    : result;
+}
+
+/** Instagram sem o número: ver e cancelar só o que este perfil marcou. */
+async function byThisProfile(
+  agenda: Extract<AgendaMode, { kind: "live" }>,
+  context: AssistantContext,
+  action: string,
+  args: Record<string, unknown>,
+): Promise<AgendaResult> {
+  const linked = await linkedAppointments(agenda.contactId);
+  if (action === "consultar_agendamentos") {
+    return linked.length
+      ? { agendamentos: linked.map(publicItem) }
+      : {
+          agendamentos: [],
+          aviso:
+            "Nenhum agendamento futuro marcado por este perfil do Instagram. Um agendamento feito por outro canal (WhatsApp, telefone) só pode ser visto pelo WhatsApp da clínica.",
+        };
+  }
+  const target = args.agendamento_id
+    ? linked.find((a) => sameAppointmentId(a.id, args.agendamento_id))
+    : linked.length === 1
+      ? linked[0]
+      : undefined;
+  if (!target) {
+    return linked.length
+      ? {
+          erro: "Confirme com a pessoa qual destes agendamentos cancelar e chame de novo com o agendamento_id dele.",
+          agendamentos: linked.map(publicItem),
+        }
+      : {
+          erro: "Este perfil do Instagram não marcou nenhum agendamento futuro. Um agendamento feito por outro canal só pode ser cancelado pelo WhatsApp da clínica.",
+        };
+  }
+  return callAgenda(
+    agenda.integration,
+    context.services,
+    "cancelar_agendamento",
+    {
+      telefone: target.telefone,
+      agendamento_id: target.id,
+      profissional: target.profissional || args.profissional,
+    },
+    agenda.conversationId,
+  );
+}
+
+/** O id que a IA mandou é deste item? (no Google o id vem como "agenda::evento"). */
+export function sameAppointmentId(itemId: unknown, ref: unknown) {
+  const id = String(itemId ?? "");
+  const r = String(ref ?? "").trim();
+  return (
+    Boolean(r) && (id === r || id.endsWith(`::${r}`) || r.endsWith(`::${id}`))
+  );
+}
+
 /** O agendamento é para outra pessoa (a mãe, um filho), não para quem está conversando. */
 export const forOther = (args: Record<string, unknown>) =>
   args.para_outra_pessoa === true || args.para_outra_pessoa === "true";
@@ -331,9 +466,10 @@ function patientDataBlock(
 }
 
 /**
- * A agenda no Instagram, quando ainda não se sabe o WhatsApp da pessoa. Consultar e cancelar os
- * agendamentos dela não dá (qualquer um poderia digitar o número de outra pessoa); agendar pede o
- * número, que passa a ser o do contato.
+ * A agenda no Instagram, quando ainda não se sabe o WhatsApp da pessoa. Consultar e cancelar
+ * valem só para os agendamentos marcados por este mesmo perfil (nas conversas dele): pelo número
+ * não dá, qualquer um poderia digitar o de outra pessoa. Agendar pede o número, que passa a ser o
+ * do contato.
  */
 async function withoutKnownPhone(
   agenda: Extract<AgendaMode, { kind: "live" }>,
@@ -347,9 +483,7 @@ async function withoutKnownPhone(
     action === "consultar_agendamentos" ||
     action === "cancelar_agendamento"
   ) {
-    return {
-      erro: "Pelo Instagram não é possível consultar nem cancelar agendamentos. Peça para a pessoa falar pelo WhatsApp da clínica, ou diga que a equipe vai ajudar.",
-    };
+    return byThisProfile(agenda, context, action, args);
   }
   if (
     action === "criar_agendamento" &&
@@ -504,6 +638,18 @@ export async function generateReply({
         ) {
           args.telefone = agenda.contactPhone;
         }
+        // Agendamento marcado nesta conversa (ou numa anterior deste contato) para outro número,
+        // como o da mãe: cancelar usa o número dele.
+        const linked =
+          name === "cancelar_agendamento" || name === "consultar_agendamentos"
+            ? await linkedAppointments(agenda.contactId)
+            : [];
+        const match = linked.find((a) =>
+          sameAppointmentId(a.id, args.agendamento_id),
+        );
+        if (name === "cancelar_agendamento" && match) {
+          args.telefone = match.telefone;
+        }
         result =
           patientDataBlock(fields, known, agenda, name, args) ??
           (await evaluationBlock(
@@ -519,6 +665,9 @@ export async function generateReply({
             args,
             agenda.conversationId,
           ));
+        if (name === "consultar_agendamentos") {
+          result = withLinked(result, linked);
+        }
       } else if (
         agenda.realGoogle &&
         agenda.integration?.enabled &&
