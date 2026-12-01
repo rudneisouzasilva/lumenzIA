@@ -38,6 +38,7 @@ import {
   looksBroken,
   looksCut,
   parseReply,
+  lastProfessionalNamed,
   professionalAlreadyAsked,
   unverifiedTimes,
   wantsReschedule,
@@ -736,6 +737,13 @@ export async function generateReply({
         agendamentos: items,
       };
     }
+    // A IA às vezes omite o profissional mesmo quando a pessoa pediu para trocar ("passa pro dr
+    // Guilherme"): vale o último que a pessoa citou; se não citou nenhum, o do agendamento antigo.
+    const named = lastProfessionalNamed(
+      context.professionals.map((p) => p.name),
+      history,
+    );
+    if (!args.profissional && named) args.profissional = named;
     const pick = (key: string) => {
       const v = args[key] ?? old[key];
       return v === undefined || v === null || v === "" ? undefined : v;

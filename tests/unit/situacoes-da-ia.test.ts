@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { brasiliaToUtc } from "@/lib/ai/agenda";
 import {
+  forbidsPrices,
+  lastProfessionalNamed,
   looksBroken,
   parseReply,
   professionalAlreadyAsked,
@@ -9,6 +11,7 @@ import {
   unverifiedTimes,
   waitsForAnswer,
   wantsReschedule,
+  withoutPrices,
 } from "@/lib/ai/prompt";
 import { fixWeekdays } from "@/lib/ai/weekday-guard";
 import { withinOpeningHours } from "@/lib/ai/google-agenda";
@@ -234,5 +237,56 @@ describe("confirmação pronta de remarcação", () => {
         "Seu concreto conclusão de agendamento foi -      …     ... \\",
       ),
     ).toBe(true);
+  });
+});
+
+describe("profissional citado pela pessoa", () => {
+  it("pega o último profissional que a pessoa citou", () => {
+    const names = ["dr Guilherme Gatyssimo", "dra Sandra Belyssima"];
+    expect(
+      lastProfessionalNamed(names, [
+        { role: "user", text: "era com a Sandra" },
+        { role: "model", text: "Com a dra Sandra Belyssima?" },
+        { role: "user", text: "quero passar pro dr Guilherme" },
+      ]),
+    ).toBe("dr Guilherme Gatyssimo");
+    expect(lastProfessionalNamed(names, [{ role: "user", text: "9h" }])).toBe(
+      null,
+    );
+  });
+});
+
+describe("regra de não passar valores", () => {
+  it("reconhece a regra", () => {
+    expect(
+      forbidsPrices(
+        "ela nunca deve passar valores sem antes consultar um profissional da clinica.",
+      ),
+    ).toBe(true);
+    expect(forbidsPrices("Não informe preço por mensagem")).toBe(true);
+    expect(forbidsPrices("Sempre ofereça a avaliação")).toBe(false);
+  });
+  it("tira só as frases com valor", () => {
+    expect(
+      withoutPrices(
+        "O valor varia de cliente pra cliente. Por isso indicamos a avaliação. Mas posso te dar uma faixa de preço que pode partir de 1.000 reais até 3.000 reais.",
+      ),
+    ).toBe(
+      "O valor varia de cliente pra cliente. Por isso indicamos a avaliação.",
+    );
+    expect(
+      withoutPrices("A avaliação tem o valor de 100 reais, descontado depois."),
+    ).toBe("");
+    expect(withoutPrices("Aceitamos Pix, crédito e débito.")).toBe(
+      "Aceitamos Pix, crédito e débito.",
+    );
+  });
+});
+
+describe("marcador escrito errado", () => {
+  it("não aparece para a pessoa", () => {
+    expect(
+      parseReply("Qual profissional prefere?\n\n[[ESCOLAR]]", []).text,
+    ).toBe("Qual profissional prefere?");
   });
 });
