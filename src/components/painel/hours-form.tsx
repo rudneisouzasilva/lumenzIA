@@ -135,9 +135,9 @@ export function HoursForm({
       </div>
 
       <TextareaField
-        label="Outros dias fechados"
-        hint="Feriados da cidade, recesso, férias coletivas… Escreva do seu jeito."
-        placeholder="Ex.: 20/01 (padroeiro da cidade); recesso de 24/12 a 02/01."
+        label="Observações sobre horários e fechamentos"
+        hint="Só para a assistente saber responder (ex.: horário diferente em véspera de feriado). Para fechar a agenda num dia ou período, use Dias fechados, abaixo."
+        placeholder="Ex.: na véspera de Natal fechamos às 12h."
         className="[&_textarea]:min-h-20"
         maxLength={2000}
         value={extraClosedDates}

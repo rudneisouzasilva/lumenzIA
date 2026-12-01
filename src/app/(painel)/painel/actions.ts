@@ -19,6 +19,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import {
   clinicNameSchema,
   LIST_COLUMNS,
+  closureSchema,
   hoursSchema,
   identitySchema,
   imageDescriptionSchema,
@@ -208,6 +209,42 @@ export async function saveHours(input: unknown): Promise<FormResult> {
     })
     .eq("id", ctx.clinic.id);
   if (error) return saveError("horários", error.message);
+  refresh();
+  return { ok: true };
+}
+
+/** Cadastra um dia (ou período) em que a clínica fecha. */
+export async function addClosure(input: unknown): Promise<FormResult> {
+  const parsed = closureSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(parsed.error.issues[0]?.message ?? "Confira as datas.");
+  }
+  const v = parsed.data;
+  const ctx = await getActionContext("horarios");
+  if ("error" in ctx) return fail(ctx.error);
+  const { error } = await ctx.supabase.from("clinic_closures").insert({
+    clinic_id: ctx.clinic.id,
+    starts_on: v.start,
+    ends_on: v.end || v.start,
+    note: v.note,
+  });
+  if (error) return saveError("dia fechado", error.message);
+  refresh();
+  return { ok: true };
+}
+
+/** Tira um dia (ou período) fechado. */
+export async function removeClosure(id: unknown): Promise<FormResult> {
+  const parsed = z.uuid().safeParse(id);
+  if (!parsed.success) return invalid();
+  const ctx = await getActionContext("horarios");
+  if ("error" in ctx) return fail(ctx.error);
+  const { error } = await ctx.supabase
+    .from("clinic_closures")
+    .delete()
+    .eq("id", parsed.data)
+    .eq("clinic_id", ctx.clinic.id);
+  if (error) return saveError("dia fechado", error.message);
   refresh();
   return { ok: true };
 }

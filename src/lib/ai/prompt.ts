@@ -5,6 +5,12 @@ import {
 } from "@/lib/booking-fields";
 
 import { nationalHolidayOn } from "./holidays";
+import {
+  closureReason,
+  isClosedOn,
+  upcomingClosures,
+  type Closure,
+} from "./closures";
 
 /** O que a clínica configurou no painel e a IA usa para responder. */
 export type AssistantContext = {
@@ -20,6 +26,8 @@ export type AssistantContext = {
     work_hours_end: string | null;
     works_on_holidays: boolean;
     extra_closed_dates: string;
+    /** Dias e períodos em que a clínica fecha (cadastrados em Horários). */
+    closures?: Closure[] | null;
     require_evaluation: boolean;
     evaluation_validity_days: number | null;
     /** Os dados pedidos no agendamento (veja lib/booking-fields). */
@@ -157,7 +165,7 @@ function businessHoursSection(clinic: AssistantContext["clinic"]) {
 
   if (clinic.extra_closed_dates.trim()) {
     lines.push(
-      `- Outros fechamentos informados pela clínica (feriados locais, datas específicas etc.): ${clinic.extra_closed_dates.trim()}`,
+      `- Observações da clínica sobre horários e fechamentos: ${clinic.extra_closed_dates.trim()}`,
     );
   }
   return lines.join("\n");
@@ -230,7 +238,10 @@ function photoEntries(images: AssistantContext["images"]) {
  * erram "amanhã, quarta-feira" com frequência). Dias fechados vêm marcados.
  */
 export function calendarSection(
-  clinic: Pick<AssistantContext["clinic"], "work_days" | "works_on_holidays">,
+  clinic: Pick<
+    AssistantContext["clinic"],
+    "work_days" | "works_on_holidays" | "closures"
+  >,
   now: Date,
 ) {
   const lines = [
@@ -254,7 +265,10 @@ export function calendarSection(
     if (i === 1) notes.push("amanhã");
     if (i === 2) notes.push("depois de amanhã");
     const holiday = nationalHolidayOn(day);
-    if (holiday) {
+    const closure = isClosedOn(iso, clinic);
+    if (closure) {
+      notes.push("clínica fechada (fechamento cadastrado)");
+    } else if (holiday) {
       notes.push(
         clinic.works_on_holidays
           ? `feriado: ${holiday}`
@@ -619,6 +633,15 @@ export function buildSystemPrompt(
   if (holiday && !clinic.works_on_holidays) {
     situation.push(
       `- Hoje é feriado nacional (${holiday}): a equipe não está disponível hoje.`,
+    );
+  }
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+  }).format(now);
+  const closures = upcomingClosures(clinic, today);
+  if (closures.length) {
+    situation.push(
+      `- A CLÍNICA ESTARÁ FECHADA: ${closures.join("; ")}. Não ofereça nem marque horário nesses dias (nem "talvez"); se a pessoa pedir um deles, explique por que está fechado e ofereça datas depois.${isClosedOn(today, clinic) ? ` Hoje a clínica está fechada: a equipe não está disponível. ${closureReason(today, clinic)}` : ""}`,
     );
   }
   if (agendaEnabled && professionalAsked && professionals.length > 1) {
