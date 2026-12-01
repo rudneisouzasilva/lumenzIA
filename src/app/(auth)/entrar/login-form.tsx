@@ -25,6 +25,7 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(
     linkErrors[searchParams.get("erro") ?? ""] ?? null,
   );
+  const [signUpHref, setSignUpHref] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const {
@@ -38,15 +39,31 @@ export function LoginForm() {
 
   const onSubmit = handleSubmit((values) => {
     setError(null);
+    setSignUpHref(null);
     startTransition(async () => {
       const result = await signIn(values, next);
-      if (result && !result.ok) setError(result.error);
+      if (result && !result.ok) {
+        setError(result.error);
+        if (result.notRegistered)
+          setSignUpHref(
+            `/cadastro?${new URLSearchParams({ email: values.email })}`,
+          );
+      }
     });
   });
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-5">
-      <FormAlert message={error} />
+      <FormAlert message={error}>
+        {signUpHref && (
+          <Link
+            href={signUpHref}
+            className="mt-2 block font-medium underline underline-offset-4 hover:opacity-80"
+          >
+            Criar minha conta
+          </Link>
+        )}
+      </FormAlert>
       <Field
         label="E-mail"
         type="email"

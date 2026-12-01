@@ -13,6 +13,7 @@ import {
   type FormResult,
 } from "@/lib/auth/validation";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const notConfigured: FormResult = {
@@ -49,6 +50,32 @@ function authErrorMessage(error: { code?: string; message: string }) {
   }
 }
 
+/**
+ * Depois de um login que falhou: o e-mail tem cadastro? (por exemplo, a clínica foi excluída no
+ * /admin). Contar isso não revela nada novo, porque o cadastro já diz "Já existe uma conta com
+ * este e-mail". Na dúvida (erro ou chave do servidor ausente), responde que tem, e o login mostra
+ * a mensagem de sempre.
+ */
+async function emailIsRegistered(email: string): Promise<boolean> {
+  try {
+    const { data, error } = await createAdminClient().rpc(
+      "auth_email_registered",
+      { p_email: email },
+    );
+    if (error) {
+      console.error("[auth] auth_email_registered:", error.message);
+      return true;
+    }
+    return data !== false;
+  } catch (e) {
+    console.error("[auth] auth_email_registered:", e);
+    return true;
+  }
+}
+
+const NOT_REGISTERED_MESSAGE =
+  "Não encontramos cadastro com este e-mail. Confira se digitou certo ou crie sua conta.";
+
 function invalid(): FormResult {
   return { ok: false, error: "Confira os campos destacados." };
 }
@@ -63,7 +90,15 @@ export async function signIn(
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
-  if (error) return { ok: false, error: authErrorMessage(error) };
+  if (error) {
+    if (
+      error.code === "invalid_credentials" &&
+      !(await emailIsRegistered(parsed.data.email))
+    ) {
+      return { ok: false, error: NOT_REGISTERED_MESSAGE, notRegistered: true };
+    }
+    return { ok: false, error: authErrorMessage(error) };
+  }
 
   // Já manda direto para o lugar certo: o redirect do proxy depois de uma Server Action deixa
   // a tela presa (a URL fica em /painel com a página de outra rota).

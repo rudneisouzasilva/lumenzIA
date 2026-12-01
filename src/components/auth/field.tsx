@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
@@ -116,7 +116,14 @@ export function PasswordStrength({ value }: { value: string }) {
 }
 
 /** Mensagem de erro geral do formulário (ex.: senha incorreta). */
-export function FormAlert({ message }: { message?: string | null }) {
+export function FormAlert({
+  message,
+  children,
+}: {
+  message?: string | null;
+  /** Ação logo abaixo da mensagem, por exemplo um link. */
+  children?: ReactNode;
+}) {
   return (
     <AnimatePresence initial={false}>
       {message && (
@@ -128,6 +135,7 @@ export function FormAlert({ message }: { message?: string | null }) {
           className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           {message}
+          {children}
         </motion.div>
       )}
     </AnimatePresence>
