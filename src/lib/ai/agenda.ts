@@ -12,6 +12,7 @@ import type { Database } from "@/lib/supabase/database.types";
 
 import { callClinicaExpertsAgenda } from "./clinica-experts-agenda";
 import { callGoogleAgenda } from "./google-agenda";
+import { nationalHolidayOn } from "./holidays";
 import { bookingToolProperties } from "./patient-data";
 
 /**
@@ -741,4 +742,150 @@ export function withWeekdays(result: AgendaResult): AgendaResult {
     return out;
   };
   return walk(result, 0) as AgendaResult;
+}
+
+type OpeningHours = {
+  work_days: number[];
+  work_hours_start: string | null;
+  work_hours_end: string | null;
+  works_on_holidays: boolean;
+};
+
+/**
+ * Por que o horário pedido não está livre: dia em que a clínica não abre, feriado, fora do
+ * horário de atendimento, já passou ou ocupado. A IA repetia a lista de horários sem explicar
+ * ("Segunda às 14h" duas vezes e só vinham sexta e sábado).
+ */
+export function requestedSlotReason(
+  requested: string,
+  clinic: OpeningHours,
+  profissional: string,
+  now = new Date(),
+) {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(requested);
+  if (!m) return null;
+  const day = m[1];
+  const label = weekdayLabel(day) ?? day;
+  const noon = new Date(`${day}T15:00:00Z`);
+  const weekday = ((noon.getUTCDay() + 6) % 7) + 1;
+  const workDays = clinic.work_days.length
+    ? clinic.work_days
+    : [1, 2, 3, 4, 5, 6];
+  if (!workDays.includes(weekday)) {
+    return `A clínica não atende neste dia da semana (${label}).`;
+  }
+  const holiday = clinic.works_on_holidays ? null : nationalHolidayOn(noon);
+  if (holiday) return `${label} é feriado (${holiday}) e a clínica não abre.`;
+  const open = (clinic.work_hours_start ?? "09:00").slice(0, 5);
+  const close = (clinic.work_hours_end ?? "18:00").slice(0, 5);
+  const time = `${m[2]}:${m[3]}`;
+  if (time < open || time >= close) {
+    return `${time} está fora do horário de atendimento (das ${open} às ${close}).`;
+  }
+  const start = brasiliaToUtc(requested);
+  if (start && start.getTime() < now.getTime() + 60 * 60_000) {
+    return `${label} às ${time} já passou ou está em cima da hora.`;
+  }
+  return `${label} às ${time} já está ocupado${profissional ? ` na agenda de ${profissional}` : ""}.`;
+}
+
+/**
+ * Completa a resposta de consultar_disponibilidade com o motivo do horário pedido não estar livre
+ * (motivo_horario_pedido), para a IA explicar antes de oferecer outros.
+ */
+export function explainRequestedSlot(
+  result: AgendaResult,
+  params: Record<string, unknown>,
+  clinic: OpeningHours,
+  now = new Date(),
+): AgendaResult {
+  if (result.erro || result.horario_pedido_livre !== false) return result;
+  const reason = requestedSlotReason(
+    String(result.horario_pedido ?? ""),
+    clinic,
+    String(params.profissional ?? ""),
+    now,
+  );
+  return reason ? { ...result, motivo_horario_pedido: reason } : result;
+}
+
+/** O mesmo pedido de horários a partir do dia seguinte, por uma semana (dia pedido sem vaga). */
+export function nextWeekParams(params: Record<string, unknown>) {
+  const from = String(params.data_inicio ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return null;
+  const to = String(params.data_fim ?? "").slice(0, 10);
+  if (to && to !== from) return null;
+  const day = (n: number) =>
+    new Date(Date.parse(`${from}T12:00:00Z`) + n * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+  return { ...params, data_inicio: day(1), data_fim: day(7) };
+}
+
+const WEEKDAY_WORDS: [RegExp, number][] = [
+  [/\bdomingo\b/, 0],
+  [/\bsegunda\b/, 1],
+  [/\bter[çc]a\b/, 2],
+  [/\bquarta\b/, 3],
+  [/\bquinta\b/, 4],
+  [/\bsexta\b/, 5],
+  [/\bs[áa]bado\b/, 6],
+];
+
+/**
+ * O dia que a pessoa pediu na mensagem (AAAA-MM-DD, em Brasília): "25/12", "amanhã", "hoje" ou
+ * um único dia da semana ("segunda às 14h" = a próxima segunda). null quando não dá para saber
+ * ou quando cita mais de um dia ("terça ou quarta").
+ */
+export function requestedDayIn(text: string, now = new Date()) {
+  const lower = text.toLowerCase();
+  const today = new Date(utcToBrasilia(now).slice(0, 10) + "T12:00:00Z");
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const plus = (n: number) => new Date(today.getTime() + n * 86_400_000);
+  const date = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/.exec(lower);
+  if (date) {
+    const [d, m] = [Number(date[1]), Number(date[2])];
+    let y = date[3]
+      ? Number(date[3].length === 2 ? `20${date[3]}` : date[3])
+      : today.getUTCFullYear();
+    let out = new Date(Date.UTC(y, m - 1, d, 12));
+    if (!date[3] && out < plus(-7)) out = new Date(Date.UTC(++y, m - 1, d, 12));
+    return out.getUTCDate() === d ? iso(out) : null;
+  }
+  if (/amanh[ãa](?!\p{L})/u.test(lower) && !/depois de amanh/.test(lower)) {
+    return iso(plus(1));
+  }
+  if (/depois de amanh[ãa]/.test(lower)) return iso(plus(2));
+  const named = WEEKDAY_WORDS.filter(([re]) => re.test(lower));
+  if (named.length !== 1)
+    return /(?<!\p{L})hoje(?!\p{L})/u.test(lower) ? iso(today) : null;
+  let ahead = (named[0][1] - today.getUTCDay() + 7) % 7;
+  // "terça que vem" / "próxima terça" dito numa terça é a da semana seguinte.
+  if (!ahead && /que vem|pr[óo]xim[ao]/.test(lower)) ahead = 7;
+  return iso(plus(ahead));
+}
+
+/**
+ * Os horários livres mais perto do pedido (no máximo `limit`), em ordem: primeiro o dia mais
+ * perto e, nele, a hora mais perto ("segunda 14h" com segunda fechada = terça 13h, 14h, 15h).
+ */
+export function nearestSlots(
+  free: { data_hora?: unknown }[],
+  requested: string,
+  limit = 4,
+) {
+  const target = Date.parse(`${requested}:00Z`);
+  if (Number.isNaN(target)) return free.slice(0, limit);
+  const at = (s: { data_hora?: unknown }) =>
+    Date.parse(`${String(s.data_hora ?? "").slice(0, 16)}:00Z`);
+  const day = 86_400_000;
+  const distance = (s: { data_hora?: unknown }) => {
+    const t = at(s);
+    const days = Math.abs(Math.floor(t / day) - Math.floor(target / day));
+    return days * day + Math.abs((t % day) - (target % day));
+  };
+  return [...free]
+    .sort((a, b) => distance(a) - distance(b))
+    .slice(0, limit)
+    .sort((a, b) => at(a) - at(b));
 }

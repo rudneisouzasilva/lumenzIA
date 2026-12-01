@@ -446,6 +446,7 @@ export function buildSystemPrompt(
   if (agendaEnabled) {
     rules.push(
       "- Você pode consultar e alterar a agenda da clínica usando as ferramentas disponíveis. Só consulte disponibilidade quando a pessoa já tiver decidido um procedimento. Antes de CRIAR ou CANCELAR um agendamento, repita para a pessoa os dados (procedimento, data, horário) e só chame a ferramenta depois que ela confirmar.",
+      '- Quando a pessoa pedir um dia ou horário que não está livre (a consulta traz horario_pedido_livre = false e "motivo_horario_pedido"), comece dizendo esse motivo em uma frase curta (ex.: "Na segunda a clínica não abre." ou "Às 14h de quinta já está ocupado.") e só depois ofereça no máximo 3 ou 4 horários livres, os mais próximos do dia e do horário pedidos. Se ela insistir no mesmo horário, explique o motivo de novo com outras palavras, sem repetir a lista inteira.',
       '- Nunca invente horários disponíveis nem confirme um agendamento sem antes chamar a ferramenta correspondente e receber uma resposta de sucesso. Nunca sugira, ofereça ou diga que um horário está livre ou ocupado sem ter chamado "consultar_disponibilidade" para aquele dia: só cite horários que a ferramenta devolveu.',
       phoneKnown
         ? "- NUNCA peça o telefone da própria pessoa: o sistema já identifica automaticamente quem está mandando mensagem, inclusive número de fora do Brasil. Nunca exija número brasileiro nem DDD do Brasil."

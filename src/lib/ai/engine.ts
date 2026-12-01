@@ -15,6 +15,10 @@ import type { Database } from "@/lib/supabase/database.types";
 import {
   agendaTools,
   callAgenda,
+  explainRequestedSlot,
+  nearestSlots,
+  nextWeekParams,
+  requestedDayIn,
   simulateAgenda,
   withWeekdays,
   utcToBrasilia,
@@ -607,11 +611,22 @@ export async function generateReply({
   const toolCalls: ToolCall[] = [];
   let raw = "";
   /** Executa uma ferramenta (agenda ou retorno combinado) e guarda a chamada em toolCalls. */
+  const lastUserText = history.findLast((m) => m.role === "user")?.text ?? "";
   const runTool = async (
     name: string,
     args: Record<string, unknown>,
+    record = true,
   ): Promise<AgendaResult> => {
     let result: AgendaResult;
+    if (name === "consultar_disponibilidade" && record && args.horario) {
+      // "Segunda às 14h": a IA às vezes consulta a partir de hoje e o horário pedido vira o de
+      // hoje. O dia que a pessoa escreveu vale como o dia pedido.
+      const day = requestedDayIn(lastUserText);
+      if (day && String(args.data_inicio ?? "").slice(0, 10) !== day) {
+        args.data_inicio = day;
+        if (String(args.data_fim ?? "").slice(0, 10) < day) args.data_fim = day;
+      }
+    }
     const otherBlock = agenda ? otherPersonBlock(agenda, name, args) : null;
     if (name === FOLLOW_UP_TOOL.name) {
       result = followUp
@@ -712,8 +727,46 @@ export async function generateReply({
         patientDataBlock(fields, known, agenda, name, args) ??
         simulateAgenda(name, args);
     }
+    if (name === "consultar_disponibilidade" && agenda && !result.erro) {
+      // O horário pedido não está livre: diz o motivo (dia fechado, fora do expediente, ocupado).
+      result = explainRequestedSlot(result, args, context.clinic);
+      // Pedido que não serve: só os 4 horários mais perto dele (a lista inteira confundia).
+      if (
+        result.motivo_horario_pedido &&
+        Array.isArray(result.horarios_livres)
+      ) {
+        result = {
+          ...result,
+          horarios_livres: nearestSlots(
+            result.horarios_livres as { data_hora?: unknown }[],
+            String(result.horario_pedido),
+          ),
+        };
+      }
+      // E se o dia pedido não tem vaga nenhuma, já traz a semana seguinte, perto do horário pedido.
+      const free = result.horarios_livres;
+      const next =
+        Array.isArray(free) && !free.length ? nextWeekParams(args) : null;
+      if (next) {
+        const more = await runTool(name, next, false);
+        if (
+          Array.isArray(more.horarios_livres) &&
+          more.horarios_livres.length
+        ) {
+          result = {
+            ...result,
+            horarios_livres: nearestSlots(
+              more.horarios_livres as { data_hora?: unknown }[],
+              String(result.horario_pedido ?? `${next.data_inicio}T12:00`),
+            ),
+            aviso:
+              "Não há vaga no dia pedido. Estes são os próximos horários livres, perto do horário pedido.",
+          };
+        }
+      }
+    }
     result = withWeekdays(result);
-    toolCalls.push({ name, args, result });
+    if (record) toolCalls.push({ name, args, result });
     return result;
   };
 
