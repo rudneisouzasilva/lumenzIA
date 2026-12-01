@@ -229,6 +229,7 @@ export type Database = {
           conversation_id: number | null;
           created_at: string;
           ends_at: string;
+          for_other: boolean;
           external_ref: string | null;
           id: number;
           patient_name: string;
@@ -252,6 +253,7 @@ export type Database = {
           conversation_id?: number | null;
           created_at?: string;
           ends_at: string;
+          for_other?: boolean;
           external_ref?: string | null;
           id?: never;
           patient_name?: string;
@@ -274,6 +276,7 @@ export type Database = {
           conversation_id?: number | null;
           created_at?: string;
           ends_at?: string;
+          for_other?: boolean;
           external_ref?: string | null;
           id?: never;
           patient_name?: string;

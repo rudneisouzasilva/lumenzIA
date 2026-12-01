@@ -129,3 +129,32 @@ export function instagramText(msg: InstagramMessage) {
   const story = msg.reply_to?.story ? "↩️ Respondeu a um story" : "";
   return [story, ...labels, text].filter(Boolean).join(": ");
 }
+
+const ASKED_FOR_PHONE = /telefone|whats|celular|n[úu]mero|contato/i;
+const CPF_SHAPE = /\d{3}\.\d{3}\.\d{3}-\d{2}/;
+
+/**
+ * O WhatsApp que a pessoa mandou no Direct, para guardar no contato mesmo sem agendar (assim a
+ * clínica consegue chamar depois pelo WhatsApp). Vale o cartão "Número de telefone" ou um único
+ * número num texto que responde a um pedido de telefone. CPF e textos com vários números ficam
+ * de fora.
+ */
+export function phoneToSave(
+  text: string,
+  cardPhone: string | null,
+  previousClinicMessage: string | null,
+): string | null {
+  if (cardPhone) return cardPhone;
+  if (!previousClinicMessage || !ASKED_FOR_PHONE.test(previousClinicMessage)) {
+    return null;
+  }
+  if (CPF_SHAPE.test(text)) return null;
+  const phones = phonesInText(text);
+  if (phones.length !== 1) return null;
+  const phone = phones[0];
+  // Celular do Brasil: DDD + 9 + 8 dígitos. Fixo: DDD + 2 a 5 + 7 dígitos. Fora do Brasil: com +.
+  if (phone.startsWith("55")) {
+    return /^55[1-9]\d(9\d{8}|[2-5]\d{7})$/.test(phone) ? phone : null;
+  }
+  return /\+/.test(text) ? phone : null;
+}

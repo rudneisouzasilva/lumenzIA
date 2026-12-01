@@ -81,6 +81,16 @@ const AGENDA_TOOLS = [
           description:
             "Só quando o atendimento for para OUTRA pessoa: o telefone dela. Omita para a própria pessoa.",
         },
+        para_outra_pessoa: {
+          type: "boolean",
+          description:
+            "true quando quem vai ser atendido não é quem está conversando (ex.: a mãe, um filho).",
+        },
+        nome_paciente: {
+          type: "string",
+          description:
+            "Com para_outra_pessoa: o nome completo de quem vai ser atendido (para conferir se essa pessoa já fez a avaliação).",
+        },
         data_inicio: {
           type: "string",
           description: "Data inicial da busca, formato AAAA-MM-DD.",
@@ -109,7 +119,21 @@ const AGENDA_TOOLS = [
           type: "string",
           description: "Nome completo da pessoa atendida.",
         },
-        telefone: { type: "string" },
+        telefone: {
+          type: "string",
+          description:
+            "WhatsApp com DDD. Para OUTRA pessoa: o WhatsApp de quem vai ser atendido.",
+        },
+        para_outra_pessoa: {
+          type: "boolean",
+          description:
+            "true quando quem vai ser atendido não é quem está conversando (ex.: a mãe, um filho).",
+        },
+        usar_meu_numero: {
+          type: "boolean",
+          description:
+            "Só com para_outra_pessoa: true quando quem está conversando pediu para receber a confirmação e o lembrete no próprio WhatsApp.",
+        },
         procedimento: {
           type: "string",
           description:
@@ -485,6 +509,9 @@ async function mirrorAppointment(
         ends_at: new Date(startsAt.getTime() + minutes * 60_000).toISOString(),
         external_ref: ref == null ? null : String(ref),
         source: "ia",
+        for_other:
+          params.para_outra_pessoa === true ||
+          params.para_outra_pessoa === "true",
         conversation_id: conversationId,
         patient_data: parsePatientData(params),
       })

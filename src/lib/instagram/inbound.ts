@@ -42,6 +42,7 @@ import {
   isStoryMention,
   phoneFromAttachments,
   phonesInText,
+  phoneToSave,
   type InstagramAttachment,
 } from "./message-text";
 
@@ -205,7 +206,12 @@ async function aiGate(admin: Admin, clinic: Clinic): Promise<Gate> {
   return { ok: Boolean(subscriptionId), sender, alertSender, subscriptionId };
 }
 
-/** Guarda o @ da pessoa no contato, na primeira vez (o Instagram não manda junto com a mensagem). */
+/**
+ * Guarda o @ e o nome do perfil da pessoa no contato (o Instagram não manda junto com a
+ * mensagem). O nome do perfil só entra se o contato ainda não tiver nome: o que a equipe
+ * digitou nunca é trocado. O nome informado num agendamento não vira o nome do contato (pode
+ * ser de outra pessoa): fica no agendamento.
+ */
 async function saveProfile(
   admin: Admin,
   sender: InstagramSender | null,
@@ -217,19 +223,27 @@ async function saveProfile(
   try {
     const { data: contact } = await admin
       .from("contacts")
-      .select("instagram_username")
+      .select("instagram_username, name")
       .eq("id", contactId)
       .single()
       .throwOnError();
-    if (contact.instagram_username && !username) return;
-    const name =
-      username || (sender ? (await fetchProfile(sender, igsid)).username : "");
-    if (!name || name === contact.instagram_username) return;
-    await admin
-      .from("contacts")
-      .update({ instagram_username: name.slice(0, 60) })
-      .eq("id", contactId)
-      .throwOnError();
+    const missingName = !contact.name.trim();
+    if (contact.instagram_username && !username && !missingName) return;
+    const profile =
+      sender && (missingName || !(username || contact.instagram_username))
+        ? await fetchProfile(sender, igsid)
+        : {};
+    const handle = (username || profile.username || "").slice(0, 60);
+    const update: { instagram_username?: string; name?: string } = {};
+    if (handle && handle !== contact.instagram_username) {
+      update.instagram_username = handle;
+    }
+    const profileName = profile.name?.trim().slice(0, 120);
+    if (missingName && profileName) update.name = profileName;
+    if (!Object.keys(update).length) return;
+    let query = admin.from("contacts").update(update).eq("id", contactId);
+    if (update.name) query = query.eq("name", "");
+    await query.throwOnError();
   } catch (e) {
     console.error("[instagram] perfil do contato:", (e as Error).message);
   }
@@ -301,6 +315,13 @@ async function handleMessage(
     .eq("id", conversation.id)
     .throwOnError();
   await saveProfile(admin, gate.sender, conversation.contact_id, from);
+  await savePhone(
+    admin,
+    conversation.contact_id,
+    conversation.id,
+    msg?.text ?? "",
+    cardPhone,
+  );
 
   if (OPT_OUT.test(body.trim()) && conversation.contact_id) {
     if ((await markOptedOut(admin, conversation.contact_id)) && gate.sender) {
@@ -329,6 +350,49 @@ async function handleMessage(
   }
 
   await answerWithAi(admin, clinic, gate, conversation, from, body, null);
+}
+
+/**
+ * A pessoa mandou o WhatsApp dela no Direct: o número vai para o contato já agora, mesmo que ela
+ * não agende (assim a clínica consegue chamar depois pelo WhatsApp, em "Contatos a fazer"). Se
+ * outro contato da clínica já tiver esse número, nada muda (veja link_instagram_phone).
+ */
+async function savePhone(
+  admin: Admin,
+  contactId: string | null,
+  conversationId: number,
+  text: string,
+  cardPhone: string | null,
+) {
+  if (!contactId || (!cardPhone && !text.trim())) return;
+  try {
+    const { data: contact } = await admin
+      .from("contacts")
+      .select("phone")
+      .eq("id", contactId)
+      .single()
+      .throwOnError();
+    if (contact.phone) return;
+    const { data: previous } = await admin
+      .from("messages")
+      .select("content")
+      .eq("conversation_id", conversationId)
+      .in("role", ["model", "staff"])
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .throwOnError();
+    const phone = phoneToSave(text, cardPhone, previous?.content ?? null);
+    if (!phone) return;
+    const { error } = await admin.rpc("link_instagram_phone", {
+      p_contact_id: contactId,
+      p_phone: phone,
+    });
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    console.error("[instagram] telefone do contato:", (e as Error).message);
+  }
 }
 
 /** Os telefones das mensagens da pessoa nos últimos 2 minutos. */

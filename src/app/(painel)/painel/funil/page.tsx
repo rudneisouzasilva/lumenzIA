@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Funil" };
 const PER_STAGE = 50;
 
 const CONTACT_COLUMNS =
-  "id, phone, instagram_username, name, whatsapp_name, stage_id, stage_changed_at, owner_id, estimated_value_cents, notes, lost_reason_id, last_contact_at, opted_out_at, patient_data, conversations!conversations_contact_id_fkey(id, last_message_at, summary)";
+  "id, phone, instagram_username, name, whatsapp_name, stage_id, stage_changed_at, owner_id, estimated_value_cents, notes, lost_reason_id, last_contact_at, opted_out_at, patient_data, conversations!conversations_contact_id_fkey(id, last_message_at, summary), appointments!appointments_contact_id_fkey(patient_name, created_at)";
 
 export default function PipelinePage({
   searchParams,
@@ -98,6 +98,11 @@ async function Board({
           ascending: false,
         })
         .limit(1, { referencedTable: "conversations" })
+        .order("created_at", {
+          referencedTable: "appointments",
+          ascending: false,
+        })
+        .limit(5, { referencedTable: "appointments" })
         .limit(PER_STAGE)
         .throwOnError();
       return { stageId, contacts: data, total: count ?? data.length };
@@ -129,7 +134,10 @@ async function Board({
       lostReasonId: ct.lost_reason_id,
       lastContactAt: ct.last_contact_at,
       optedOut: Boolean(ct.opted_out_at),
-      patientData: patientDataLines(parsePatientData(ct.patient_data)),
+      patientData: [
+        ...patientNames(ct.appointments, ct.name || ct.whatsapp_name),
+        ...patientDataLines(parsePatientData(ct.patient_data)),
+      ],
       lastConversationId: ct.conversations[0]?.id ?? null,
       lastSummary: ct.conversations[0]?.summary ?? null,
     })),
@@ -151,4 +159,21 @@ async function Board({
       }))}
     />
   );
+}
+
+/**
+ * Para quem foram os agendamentos deste contato, quando o nome não é o do próprio contato (o nome
+ * informado ao agendar não vira o nome do contato: pode ser de outra pessoa).
+ */
+function patientNames(
+  appointments: { patient_name: string }[],
+  contactName: string | null,
+): [string, string][] {
+  const own = contactName?.trim().toLowerCase();
+  const names = [
+    ...new Set(appointments.map((a) => a.patient_name.trim()).filter(Boolean)),
+  ].filter((n) => n.toLowerCase() !== own);
+  return names.length
+    ? [[names.length > 1 ? "Pacientes" : "Paciente", names.join(", ")]]
+    : [];
 }
