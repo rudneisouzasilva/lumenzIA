@@ -757,6 +757,17 @@ export async function updatePlan(input: unknown): Promise<FormResult> {
   ) {
     return { ok: true };
   }
+  if (before.price_cents !== v.priceCents) {
+    const { count } = await admin
+      .from("price_changes")
+      .select("id", { count: "exact", head: true })
+      .eq("plan_id", v.planId)
+      .eq("status", "agendado");
+    if (count)
+      return fail(
+        "Este plano tem um reajuste agendado. Cancele o reajuste antes de mudar o preço aqui.",
+      );
+  }
 
   const { error } = await admin
     .from("plans")

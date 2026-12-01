@@ -1817,6 +1817,66 @@ export type Database = {
         };
         Relationships: [];
       };
+      price_changes: {
+        Row: {
+          id: string;
+          plan_id: number;
+          old_price_cents: number;
+          new_price_cents: number;
+          effective_at: string;
+          status: string;
+          created_by: string | null;
+          created_at: string;
+          applied_at: string | null;
+          cancelled_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          plan_id: number;
+          old_price_cents: number;
+          new_price_cents: number;
+          effective_at: string;
+          status?: string;
+          created_by?: string | null;
+          created_at?: string;
+          applied_at?: string | null;
+          cancelled_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          plan_id?: number;
+          old_price_cents?: number;
+          new_price_cents?: number;
+          effective_at?: string;
+          status?: string;
+          created_by?: string | null;
+          created_at?: string;
+          applied_at?: string | null;
+          cancelled_at?: string | null;
+        };
+        Relationships: [];
+      };
+      price_change_notices: {
+        Row: {
+          price_change_id: string;
+          subscription_id: string;
+          stage: string;
+          done_at: string;
+        };
+        Insert: {
+          price_change_id: string;
+          subscription_id: string;
+          stage: string;
+          done_at?: string;
+        };
+        Update: {
+          price_change_id?: string;
+          subscription_id?: string;
+          stage?: string;
+          done_at?: string;
+        };
+        Relationships: [];
+      };
       coupon_redemptions: {
         Row: {
           id: string;
