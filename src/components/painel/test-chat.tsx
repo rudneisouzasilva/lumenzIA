@@ -67,7 +67,59 @@ const TOOL_LABELS: Record<
     label: "Marcou uma retomada da conversa",
     icon: CalendarClock,
   },
+  encerrar_atendimento: {
+    label: "Avisou que vai encerrar o atendimento em 10 minutos",
+    icon: CheckCheck,
+  },
 };
+
+const AGENDA_TOOLS = new Set([
+  "consultar_disponibilidade",
+  "criar_agendamento",
+  "consultar_agendamentos",
+  "cancelar_agendamento",
+]);
+
+const WEEKDAYS = [
+  "domingo",
+  "segunda",
+  "terça",
+  "quarta",
+  "quinta",
+  "sexta",
+  "sábado",
+];
+
+/** "2026-12-04T14:00" → "sexta, 04/12 às 14:00"; "2026-12-04" → "sexta, 04/12". */
+function friendlyDate(value: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?/.exec(value);
+  if (!m) return value;
+  const day = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay();
+  return `${WEEKDAYS[day]}, ${m[3]}/${m[2]}${m[4] ? ` às ${m[4]}` : ""}`;
+}
+
+/** Os dados que a assistente usou, em linguagem de gente, na ordem em que importam. */
+const DETAIL_LABELS: [key: string, label: string][] = [
+  ["data_hora", ""],
+  ["data_inicio", "de"],
+  ["data_fim", "até"],
+  ["horario", "horário"],
+  ["nome_paciente", ""],
+  ["procedimento", ""],
+  ["profissional", "com"],
+  ["telefone", "tel."],
+];
+
+function toolDetails(args: Record<string, unknown>) {
+  return DETAIL_LABELS.flatMap(([key, label]) => {
+    const raw = args[key];
+    if (raw === "" || raw == null) return [];
+    const value = key.startsWith("data")
+      ? friendlyDate(String(raw))
+      : String(raw);
+    return [label ? `${label} ${value}` : value];
+  }).join(" · ");
+}
 
 const now = () =>
   new Intl.DateTimeFormat("pt-BR", {
@@ -348,26 +400,6 @@ export function TestChat({
       </div>
 
       <div className="grid content-start gap-6">
-        <TestUsage used={usage.used} limit={usage.limit} />
-        <PanelCard title="Como funciona">
-          <ul className="space-y-3 text-sm text-muted-foreground">
-            <li>
-              A assistente usa o que está salvo no painel agora: informações,
-              perguntas frequentes, fotos, horários e regras.
-            </li>
-            <li>
-              Mudou alguma coisa? Salve na tela correspondente e clique em{" "}
-              <strong className="text-foreground">Recomeçar</strong>.
-            </li>
-            <li>
-              Quando ela pede ajuda da equipe, o aviso aparece em{" "}
-              <span className="font-medium text-amber-700 dark:text-amber-300">
-                amarelo
-              </span>
-              .
-            </li>
-          </ul>
-        </PanelCard>
         <PanelCard title="Agenda">
           <p className="text-sm text-muted-foreground">
             {agendaConnected
@@ -396,6 +428,32 @@ export function TestChat({
             </div>
           )}
         </PanelCard>
+        <TestUsage used={usage.used} limit={usage.limit} />
+        <PanelCard title="Como funciona">
+          <ul className="space-y-3 text-sm text-muted-foreground">
+            <li>
+              A assistente usa o que está salvo no painel agora: informações,
+              perguntas frequentes, fotos, horários e regras.
+            </li>
+            <li>
+              Mudou alguma coisa? Salve na tela correspondente e clique em{" "}
+              <strong className="text-foreground">Recomeçar</strong>.
+            </li>
+            <li>
+              Os quadros <span className="font-medium text-primary">roxos</span>{" "}
+              dentro da conversa mostram o que a assistente fez nos bastidores,
+              como consultar horários ou marcar. O paciente não vê esses
+              quadros.
+            </li>
+            <li>
+              Quando ela pede ajuda da equipe, o aviso aparece em{" "}
+              <span className="font-medium text-amber-700 dark:text-amber-300">
+                amarelo
+              </span>
+              .
+            </li>
+          </ul>
+        </PanelCard>
       </div>
     </div>
   );
@@ -410,10 +468,7 @@ function ToolCalls({ calls }: { calls: Reply["toolCalls"] }) {
           icon: CalendarClock,
         };
         const Icon = tool.icon;
-        const details = Object.entries(call.args)
-          .filter(([, v]) => v !== "" && v != null)
-          .map(([k, v]) => `${k.replaceAll("_", " ")}: ${String(v)}`)
-          .join(" · ");
+        const details = toolDetails(call.args);
         return (
           <div
             key={i}
@@ -422,9 +477,11 @@ function ToolCalls({ calls }: { calls: Reply["toolCalls"] }) {
             <p className="flex items-center gap-1.5 font-medium">
               <Icon className="size-3.5 shrink-0" />
               {tool.label}
-              <span className="font-normal opacity-70">
-                {call.real ? "(no Google Agenda)" : "(simulado)"}
-              </span>
+              {AGENDA_TOOLS.has(call.name) && (
+                <span className="font-normal opacity-70">
+                  {call.real ? "(na agenda real)" : "(simulado)"}
+                </span>
+              )}
             </p>
             {details && <p className="mt-0.5 opacity-80">{details}</p>}
           </div>

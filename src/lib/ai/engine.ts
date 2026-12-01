@@ -18,6 +18,7 @@ import {
   simulateAgenda,
   withWeekdays,
   utcToBrasilia,
+  weekdayLabel,
   type AgendaResult,
   type Integration,
 } from "./agenda";
@@ -33,6 +34,8 @@ import { knownFieldNames, preparePatientData } from "./patient-data";
 import {
   allowedUrls,
   buildSystemPrompt,
+  CLOSE_MARKER,
+  looksCut,
   parseReply,
   type AssistantContext,
 } from "./prompt";
@@ -506,6 +509,27 @@ export async function generateReply({
     messages.push({ role: "tool", results });
   }
 
+  // Às vezes o modelo devolve só o começo de uma frase ("Agendamento ag"): pede de novo uma
+  // vez e, se ainda vier cortada depois de marcar, confirma o agendamento com um texto pronto.
+  if (raw && looksCut(raw)) {
+    console.warn(`[ia] resposta cortada: ${JSON.stringify(raw.slice(0, 200))}`);
+    const retry = await chat({
+      system,
+      messages,
+      tools,
+      temperature: 0.6,
+      maxTokens: 1024,
+      deadline,
+    }).catch(() => null);
+    const closeMarker = CLOSE_MARKER.test(raw) ? "\n[[ENCERRAR]]" : "";
+    if (retry && !retry.calls.length && retry.text && !looksCut(retry.text)) {
+      raw = retry.text;
+    } else {
+      const confirmation = bookingConfirmation(toolCalls);
+      if (confirmation) raw = confirmation + closeMarker;
+    }
+  }
+
   if (!raw) {
     throw new AiError(
       "A IA não conseguiu concluir a resposta. Tente novamente.",
@@ -520,6 +544,22 @@ export async function generateReply({
     toolCalls.push({ name: "encerrar_atendimento", args: {}, result });
   }
   return { ...reply, toolCalls };
+}
+
+/** "Pronto! Ficou marcado para sexta-feira, 04/12, às 14:00 com ..." do último agendamento feito. */
+export function bookingConfirmation(calls: ToolCall[]) {
+  const booked = calls.findLast(
+    (c) => c.name === "criar_agendamento" && c.result.ok === true,
+  );
+  if (!booked) return null;
+  const when = String(booked.result.data_hora ?? booked.args.data_hora ?? "");
+  const day = weekdayLabel(when);
+  const time = /T(\d{2}:\d{2})/.exec(when)?.[1];
+  if (!day || !time) return null;
+  const who = String(
+    booked.result.profissional || booked.args.profissional || "",
+  );
+  return `Pronto! Seu horário ficou marcado para ${day}, às ${time}${who ? ` com ${who}` : ""}. Se precisar de algo, é só me chamar.`;
 }
 
 export type Classification = {

@@ -273,3 +273,47 @@ describe("dados do paciente", () => {
     expect(normalizePhone("123")).toBeNull();
   });
 });
+
+describe("resposta cortada depois de marcar", () => {
+  it("reconhece o começo de frase solto e deixa passar respostas curtas completas", async () => {
+    const { looksCut } = await import("@/lib/ai/prompt");
+    expect(looksCut("Agendamento ag")).toBe(true);
+    expect(looksCut("Agendamento ag\n[[ENCERRAR]]")).toBe(true);
+    expect(looksCut("[[ENCERRAR]]")).toBe(true);
+    expect(looksCut("Oi! Tudo bem?")).toBe(false);
+    expect(looksCut("Combinado 😊")).toBe(false);
+    expect(
+      looksCut(
+        "Pronto, sua avaliação ficou marcada para sexta às 14h com o Dr. Guilherme",
+      ),
+    ).toBe(false);
+  });
+
+  it("monta a confirmação a partir do agendamento feito", async () => {
+    const { bookingConfirmation } = await import("@/lib/ai/engine");
+    expect(
+      bookingConfirmation([
+        {
+          name: "criar_agendamento",
+          args: { data_hora: "2026-12-04T14:00" },
+          result: {
+            ok: true,
+            data_hora: "2026-12-04T14:00",
+            profissional: "Dr. Guilherme",
+          },
+        },
+      ]),
+    ).toBe(
+      "Pronto! Seu horário ficou marcado para sexta-feira, 04/12, às 14:00 com Dr. Guilherme. Se precisar de algo, é só me chamar.",
+    );
+    expect(
+      bookingConfirmation([
+        {
+          name: "criar_agendamento",
+          args: {},
+          result: { erro: "Este horário já passou." },
+        },
+      ]),
+    ).toBeNull();
+  });
+});

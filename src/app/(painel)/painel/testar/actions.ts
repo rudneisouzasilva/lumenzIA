@@ -23,6 +23,13 @@ const testSchema = z.object({
   realGoogle: z.boolean().optional(),
 });
 
+/** O que vai de verdade ao Google Agenda quando a opção está ligada (o resto é simulado). */
+const REAL_ACTIONS = [
+  "criar_agendamento",
+  "consultar_agendamentos",
+  "cancelar_agendamento",
+];
+
 export type TestReply =
   | {
       ok: true;
@@ -116,10 +123,13 @@ export async function testAssistant(input: unknown): Promise<TestReply> {
       toolCalls: out.toolCalls.map(({ name, args }) => ({
         name,
         args,
+        // Horários livres sempre vêm da agenda real; o resto só com a opção ligada.
         real:
-          Boolean(realGoogle) &&
-          integration?.mode === "google" &&
-          name !== "agendar_retorno",
+          name === "consultar_disponibilidade"
+            ? Boolean(integration?.enabled)
+            : Boolean(realGoogle) &&
+              integration?.mode === "google" &&
+              REAL_ACTIONS.includes(name),
       })),
       needsHuman: out.needsHuman,
       testsUsed: used,
