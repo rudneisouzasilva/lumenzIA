@@ -86,3 +86,41 @@ export async function removeTeamMember(userId: unknown): Promise<FormResult> {
   refresh();
   return { ok: true };
 }
+
+const nameSchema = z.object({
+  userId: z.uuid(),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Digite o nome.")
+    .max(120, "Nome muito longo."),
+});
+
+/** Dá (ou troca) o nome de quem entra no admin, inclusive o do próprio dono. */
+export async function setTeamMemberName(input: unknown): Promise<FormResult> {
+  const ctx = await getAdminActionContext("equipe");
+  if ("error" in ctx) return fail(ctx.error);
+  const parsed = nameSchema.safeParse(input);
+  if (!parsed.success)
+    return fail(parsed.error.issues[0]?.message ?? "Confira o nome.");
+  const { userId, name } = parsed.data;
+
+  // Só muda o nome de quem está na lista do admin (admin_team já confere que é o dono).
+  const { data: team, error } = await ctx.supabase.rpc("admin_team");
+  if (error) return fail(dbError(error.message));
+  if (!team?.some((m) => m.user_id === userId))
+    return fail("Essa pessoa não está na lista do admin.");
+
+  const admin = createAdminClient();
+  const { error: upd } = await admin
+    .from("profiles")
+    .update({ full_name: name })
+    .eq("id", userId);
+  if (upd) return fail(dbError(upd.message));
+  const { data: authUser } = await admin.auth.admin.getUserById(userId);
+  await admin.auth.admin.updateUserById(userId, {
+    user_metadata: { ...authUser.user?.user_metadata, full_name: name },
+  });
+  refresh();
+  return { ok: true };
+}

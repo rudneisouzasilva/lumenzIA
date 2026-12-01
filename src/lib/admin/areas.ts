@@ -14,7 +14,7 @@ export const ADMIN_AREAS = [
     id: "vendas",
     label: "Vendas",
     href: "/admin/vendas",
-    hint: "Quem se cadastrou e não assinou, cortesias e cancelamentos, com responsável, próximo contato e quem vendeu. Não vê dados de pacientes.",
+    hint: "Quem se cadastrou e não assinou, cortesias e cancelamentos, com responsável, próximo contato e quem vendeu. Também cria cupons (desconto ou cortesia por código) dentro da margem. Não vê dados de pacientes.",
   },
   {
     id: "apresentacao",
@@ -37,8 +37,8 @@ export const ADMIN_AREAS = [
   {
     id: "cortesias",
     label: "Cortesias",
-    href: "/admin/acessos",
-    hint: "Libera um plano por alguns dias, sem cobrança.",
+    href: "/admin/cupons",
+    hint: "Dá dias grátis direto para uma clínica, sem limite (na aba Cupons e cortesias).",
   },
   {
     id: "avisos",

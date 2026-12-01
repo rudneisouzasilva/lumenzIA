@@ -15,6 +15,7 @@ import { setSellerLimits } from "@/app/(admin)/admin/cupons/actions";
 import {
   removeTeamMember,
   saveTeamMember,
+  setTeamMemberName,
 } from "@/app/(admin)/admin/equipe/actions";
 import { FieldError } from "@/components/painel/form-parts";
 import { Button } from "@/components/ui/button";
@@ -194,6 +195,16 @@ function MemberRow({ member: m }: { member: TeamMember }) {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState(m.name);
+
+  const saveName = () =>
+    startTransition(async () => {
+      const result = await setTeamMemberName({ userId: m.id, name });
+      if (!result.ok) return void toast.error(result.error);
+      toast.success("Nome salvo.");
+      setNaming(false);
+    });
 
   const save = () =>
     startTransition(async () => {
@@ -233,6 +244,51 @@ function MemberRow({ member: m }: { member: TeamMember }) {
           </p>
           {m.name && (
             <p className="truncate text-sm text-muted-foreground">{m.email}</p>
+          )}
+          {naming ? (
+            <form
+              className="mt-2 flex flex-wrap items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveName();
+              }}
+            >
+              <Label htmlFor={`name-${m.id}`} className="sr-only">
+                Nome
+              </Label>
+              <Input
+                id={`name-${m.id}`}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={120}
+                autoFocus
+                className="h-8 w-56"
+              />
+              <Button size="sm" type="submit" disabled={pending}>
+                {pending && <Loader2 className="animate-spin" />}
+                Salvar
+              </Button>
+              <Button
+                size="sm"
+                type="button"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => {
+                  setName(m.name);
+                  setNaming(false);
+                }}
+              >
+                Voltar
+              </Button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setNaming(true)}
+              className="mt-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {m.name ? "Mudar nome" : "Dar um nome"}
+            </button>
           )}
           <p className="mt-1 text-xs text-muted-foreground">
             {m.pending

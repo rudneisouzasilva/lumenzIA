@@ -58,11 +58,14 @@ const getAdminSession = cache(async () => {
  * Quem não é da equipe recebe 404 (a área nem existe); quem é, mas sem a aba, vai para a primeira
  * aba que pode abrir. Lê cookies, então quem chama fica dentro de um <Suspense>.
  */
-export async function getAdminContext(area: AdminSection) {
+export async function getAdminContext(area: AdminSection | AdminSection[]) {
   const { supabase, user, areas, needsMfa } = await getAdminSession();
   if (needsMfa) redirect(`${SECOND_FACTOR_PATH}?next=/admin`);
   if (!areas.length) notFound();
-  if (!areas.includes(area)) redirect(firstAllowedHref(areas) ?? "/painel");
+  // Com uma lista, basta ter uma das abas (a página mostra só a parte de cada uma).
+  const wanted = Array.isArray(area) ? area : [area];
+  if (!wanted.some((a) => areas.includes(a)))
+    redirect(firstAllowedHref(areas) ?? "/painel");
   return { supabase, user, areas };
 }
 
