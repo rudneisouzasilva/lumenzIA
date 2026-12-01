@@ -17,6 +17,7 @@ import {
 import {
   countAiMessage,
   escalateToStaff,
+  lastClinicMessageIs,
   loadHistory,
   loadPreviousSummaries,
   loadSentImageIds,
@@ -25,6 +26,7 @@ import {
   OPT_OUT_REPLY,
   subscriptionWithQuota,
 } from "@/lib/whatsapp/inbound";
+import { TEXT_ONLY_NOTICE } from "@/lib/whatsapp/message-text";
 import { getClinicSender } from "@/lib/whatsapp/sender";
 
 import { accountByIgUserId, getInstagramSender } from "./account";
@@ -343,8 +345,11 @@ async function handleMessage(
     // Cartões e anexos que não são mídia (ex.: o cartão de telefone sem o número legível):
     // ficam no painel, sem o aviso de "só texto", que confunde quem escreveu o número.
     if (!msg || !hasMedia(msg)) return;
+    if (await lastClinicMessageIs(admin, conversation.id, TEXT_ONLY_NOTICE)) {
+      return;
+    }
     await reply(admin, clinic, gate.sender, conversation.id, from, {
-      text: "Por enquanto consigo responder apenas mensagens de texto. Pode escrever sua dúvida por aqui? 😊",
+      text: TEXT_ONLY_NOTICE,
     });
     return;
   }

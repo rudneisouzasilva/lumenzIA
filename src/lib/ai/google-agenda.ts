@@ -28,7 +28,7 @@ type Target = {
   professional: string | null;
 };
 
-type Clinic = {
+export type Clinic = {
   work_days: number[];
   work_hours_start: string | null;
   work_hours_end: string | null;
@@ -291,6 +291,28 @@ function daySlots(day: string, clinic: Clinic, minutes: number) {
   return slots;
 }
 
+/**
+ * O agendamento cabe no expediente da clínica (dia de atendimento, sem feriado, entre a abertura
+ * e o fechamento)? Trava contra a IA marcar direto um horário que nunca foi oferecido
+ * ("domingo às 3 da manhã"), sem depender do modelo ter consultado a disponibilidade antes.
+ */
+export function withinOpeningHours(
+  start: Date,
+  minutes: number,
+  clinic: Clinic,
+) {
+  const day = utcToBrasilia(start).slice(0, 10);
+  const slots = daySlots(day, clinic, minutes);
+  if (!slots.length) return false;
+  const close = brasiliaToUtc(
+    `${day}T${(clinic.work_hours_end ?? "18:00").slice(0, 5)}`,
+  )!;
+  return (
+    start.getTime() >= slots[0].getTime() &&
+    start.getTime() + minutes * 60_000 <= close.getTime()
+  );
+}
+
 const overlaps = (
   busy: { start: number; end: number }[],
   start: number,
@@ -391,6 +413,11 @@ async function create(
     return { erro: "Este horário já passou." };
   }
   const minutes = durationFor(services, params.procedimento);
+  if (!withinOpeningHours(start, minutes, loaded.clinic)) {
+    return {
+      erro: "Este horário está fora do expediente da clínica (dia fechado, feriado ou fora do horário de atendimento). Consulte a disponibilidade e ofereça um dos horários livres.",
+    };
+  }
   const end = new Date(start.getTime() + minutes * 60_000);
   const busy = await busyTimes([target], start, end);
   if (
