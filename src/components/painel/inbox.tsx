@@ -576,7 +576,7 @@ function OpenList({
         text={
           tab === "pendente"
             ? "Nenhum paciente esperando a equipe agora."
-            : "Nenhuma conversa em andamento. Quando um paciente escrever no WhatsApp, ela aparece aqui na hora."
+            : "Nenhuma conversa em andamento. Quando um paciente escrever no WhatsApp ou no Instagram, ela aparece aqui na hora."
         }
       />
     );

@@ -195,8 +195,8 @@ export function TestChat({
           aria-live="polite"
         >
           <p className="mx-auto mb-2 max-w-sm rounded-lg bg-[#fff5c4] px-3 py-1.5 text-center text-xs text-neutral-700 shadow-sm dark:bg-[#182229] dark:text-amber-200/80">
-            Modo de teste: nada vai para o WhatsApp, nada é salvo e não conta na
-            cota de mensagens.
+            Modo de teste: nada vai para os pacientes, nada é salvo e não conta
+            na cota de mensagens.
           </p>
 
           {bubbles.length === 0 && (
@@ -263,8 +263,8 @@ export function TestChat({
                 {b.from === "model" && b.needsHuman && (
                   <p className="mt-2 flex items-center gap-1.5 rounded-md bg-amber-500/15 px-2 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
                     <Headset className="size-3.5 shrink-0" />
-                    No WhatsApp, a conversa iria para a fila de atendimento
-                    humano e a equipe seria avisada.
+                    Numa conversa de verdade, ela iria para a fila de
+                    atendimento humano e a equipe seria avisada.
                   </p>
                 )}
                 <span className="mt-1 flex items-center justify-end gap-1 text-[10px] text-neutral-500 dark:text-neutral-400">
