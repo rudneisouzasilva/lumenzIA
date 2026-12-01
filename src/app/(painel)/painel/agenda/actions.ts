@@ -222,6 +222,20 @@ export async function disconnectGoogleAccount(
   await revokeAccount(account.id).catch((e) =>
     console.error("[agenda] revogar Google:", (e as Error).message),
   );
+  // A escolha de agendas desta conta sai junto (a política de privacidade promete isso).
+  const cleared = { google_calendar_id: null, google_calendar_name: "" };
+  await Promise.all([
+    admin
+      .from("professionals")
+      .update(cleared)
+      .eq("google_account_id", account.id)
+      .throwOnError(),
+    admin
+      .from("integrations")
+      .update(cleared)
+      .eq("google_account_id", account.id)
+      .throwOnError(),
+  ]);
   await admin
     .from("google_accounts")
     .delete()
