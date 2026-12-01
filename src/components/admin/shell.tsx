@@ -12,7 +12,6 @@ import {
   ArrowLeft,
   BellRing,
   Building2,
-  Gift,
   Handshake,
   LogOut,
   Menu,
@@ -41,7 +40,8 @@ type NavItem = {
   href: string;
   label: string;
   icon: typeof Building2;
-  area: AdminSection;
+  /** Com uma lista, aparece para quem tem qualquer uma das abas. */
+  area: AdminSection | AdminSection[];
 };
 
 const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
@@ -57,9 +57,9 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       },
       {
         href: "/admin/cupons",
-        label: "Cupons",
+        label: "Cupons e cortesias",
         icon: TicketPercent,
-        area: "vendas",
+        area: ["vendas", "cortesias"],
       },
       {
         href: "/admin/apresentacao",
@@ -79,12 +79,6 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         area: "faturamento",
       },
       { href: "/admin/planos", label: "Planos", icon: Tags, area: "planos" },
-      {
-        href: "/admin/acessos",
-        label: "Cortesias",
-        icon: Gift,
-        area: "cortesias",
-      },
     ],
   },
   {
@@ -314,7 +308,11 @@ function AdminNav({
   const collapsed = useContext(NavCollapsed) && !close;
   const groups = NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((item) => areas.includes(item.area)),
+    items: g.items.filter((item) =>
+      (Array.isArray(item.area) ? item.area : [item.area]).some((a) =>
+        areas.includes(a),
+      ),
+    ),
   })).filter((g) => g.items.length);
   return (
     <nav

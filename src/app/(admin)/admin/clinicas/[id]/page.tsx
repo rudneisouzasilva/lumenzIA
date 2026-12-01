@@ -225,7 +225,10 @@ async function Clinic({
             <Item label="Conversas (30 dias)">{convRes.count ?? 0}</Item>
             {current.is_grant ? (
               <Item label="Liberado">
-                <Link href="/admin/acessos" className="hover:underline">
+                <Link
+                  href="/admin/cupons#cortesias"
+                  className="hover:underline"
+                >
                   {current.grant_note || "Sem cobrança"}
                 </Link>
               </Item>

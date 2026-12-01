@@ -146,7 +146,7 @@ export function CouponForm({
           onChange={setKind}
           options={[
             { id: "desconto", label: "Desconto na assinatura" },
-            { id: "acesso", label: "Acesso grátis por alguns dias" },
+            { id: "acesso", label: "Cortesia (dias grátis)" },
           ]}
         />
       </div>

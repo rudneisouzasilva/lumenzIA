@@ -61,7 +61,6 @@ const PANEL = [
 
 const ADMIN = [
   "/admin",
-  "/admin/acessos",
   "/admin/auditoria",
   "/admin/avisos",
   "/admin/cupons",
@@ -163,6 +162,8 @@ test("equipe: só as telas liberadas", async ({ page }) => {
 test("admin: telas do admin abrem; painel de clínica não", async ({ page }) => {
   await login(page, "admin@teste.local");
   for (const path of ADMIN) expect(await visit(page, path), path).toBe(path);
+  // Cortesias agora ficam em Cupons e cortesias; o link antigo leva para lá.
+  expect(await visit(page, "/admin/acessos")).toBe("/admin/cupons");
   expect(await visit(page, "/painel")).toBe("/admin");
 });
 

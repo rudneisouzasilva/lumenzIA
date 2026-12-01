@@ -2,11 +2,9 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { TicketPercent } from "lucide-react";
 
-import {
-  CouponForm,
-  CouponList,
-  DiscountList,
-} from "@/components/admin/coupons";
+import { GrantsTable, type GrantRow } from "@/components/admin/access-grants";
+import { CouponList, DiscountList } from "@/components/admin/coupons";
+import { GiveBenefit } from "@/components/admin/give-benefit";
 import { PageHeader, PanelCard, PanelSkeleton } from "@/components/painel/page";
 import {
   limitsText,
@@ -14,18 +12,19 @@ import {
   type CouponRow,
   type DiscountRow,
 } from "@/lib/admin/coupons";
+import { ACCESS_LABELS, accessStatus } from "@/lib/admin/clinics";
 import { getAdminContext } from "@/lib/admin/context";
 import { INTERNAL_PLAN_CODE } from "@/lib/admin/sales";
 
-export const metadata: Metadata = { title: "Cupons e descontos" };
+export const metadata: Metadata = { title: "Cupons e cortesias" };
 
 export default function CouponsPage() {
   return (
     <>
       <PageHeader
         icon={TicketPercent}
-        title="Cupons e descontos"
-        description="Crie cupons e links para clínicas novas (dias grátis ou desconto por alguns meses), acompanhe os descontos dados pela aba Vendas e veja o resultado de cada vendedor. Acima da margem de quem pede, o pedido espera a aprovação do dono."
+        title="Cupons e cortesias"
+        description="Tudo o que é grátis ou com desconto num lugar só. Cortesia são dias sem cobrança; desconto é um valor menor por alguns meses. Dê direto para uma clínica ou por código e link, que a própria clínica digita. Acima da margem de quem pede, o pedido espera a aprovação do dono."
       />
       <Suspense fallback={<PanelSkeleton />}>
         <Coupons />
@@ -46,8 +45,136 @@ const monthKey = (iso: string | number) =>
     .slice(0, 7);
 
 async function Coupons() {
-  const { supabase, user, areas } = await getAdminContext("vendas");
+  const { supabase, user, areas } = await getAdminContext([
+    "vendas",
+    "cortesias",
+  ]);
   const isOwner = areas.includes("equipe");
+  const canSell = areas.includes("vendas");
+  const canGrant = areas.includes("cortesias");
+  const [sales, grants] = await Promise.all([
+    canSell ? loadSales(supabase) : null,
+    canGrant ? loadGrants(supabase) : null,
+  ]);
+
+  return (
+    <div className="grid gap-6">
+      {isOwner &&
+        sales &&
+        (sales.pendingCoupons.length > 0 ||
+          sales.pendingDiscounts.length > 0) && (
+          <PanelCard
+            title="Esperando sua aprovação"
+            description="Pedidos acima da margem de quem pediu. Aprovar já aplica: o cupom passa a valer e o desconto vai para o Mercado Pago."
+          >
+            <div className="grid gap-6">
+              {sales.pendingCoupons.length > 0 && (
+                <CouponList
+                  coupons={sales.pendingCoupons}
+                  me={user.id}
+                  isOwner
+                  appUrl={sales.appUrl}
+                  plans={sales.plans}
+                />
+              )}
+              {sales.pendingDiscounts.length > 0 && (
+                <DiscountList discounts={sales.pendingDiscounts} isOwner />
+              )}
+            </div>
+          </PanelCard>
+        )}
+
+      <PanelCard
+        title="Dar cortesia ou desconto"
+        description="Escolha como entregar: direto para uma clínica ou por um código que a clínica digita."
+      >
+        <GiveBenefit
+          direct={grants && { clinics: grants.clinics, plans: grants.plans }}
+          coupon={sales && { plans: sales.plans, limits: sales.limits }}
+        />
+      </PanelCard>
+
+      {grants && (
+        <div id="cortesias" className="scroll-mt-24">
+          <PanelCard
+            title="Cortesias"
+            description="Dias sem cobrança em cada clínica, dados direto ou por cupom. A cortesia termina sozinha no fim do período; se a clínica assinar antes, os dias que faltavam passam para o plano pago."
+          >
+            <GrantsTable rows={grants.rows} />
+          </PanelCard>
+        </div>
+      )}
+
+      {sales && <SalesSections sales={sales} me={user.id} isOwner={isOwner} />}
+    </div>
+  );
+}
+
+type Supabase = Awaited<ReturnType<typeof getAdminContext>>["supabase"];
+
+/** Cortesias: clínicas e planos para o formulário e as cortesias já dadas. */
+async function loadGrants(supabase: Supabase) {
+  const [clinicsRes, plansRes, grantsRes] = await Promise.all([
+    supabase.rpc("admin_clinics"),
+    supabase
+      .from("plans")
+      .select("id, name, message_quota")
+      .eq("active", true)
+      .order("sort_order"),
+    supabase
+      .from("subscriptions")
+      .select(
+        "id, clinic_id, current_period_start, current_period_end, messages_used_this_period, grant_note, clinics(name, is_internal), plans(name, message_quota), profiles(full_name)",
+      )
+      .eq("is_grant", true)
+      .order("created_at", { ascending: false })
+      .limit(200),
+  ]);
+  for (const r of [clinicsRes, plansRes, grantsRes]) {
+    if (r.error) throw new Error(r.error.message);
+  }
+
+  // A clínica interna da LumenzIA tem acesso próprio (marcado na ficha dela), fora das cortesias.
+  const clinics = (clinicsRes.data ?? [])
+    .filter((c) => !c.is_internal)
+    .map((c) => {
+      const access = accessStatus(c);
+      const current = access === "ativa" || access === "tolerancia";
+      return {
+        id: c.id,
+        name: c.name,
+        ownerEmail: c.owner_email,
+        status:
+          current && c.is_grant
+            ? "cortesia"
+            : ACCESS_LABELS[access].toLowerCase(),
+        paid: current && !c.is_grant,
+      };
+    });
+  const plans = (plansRes.data ?? []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    quota: p.message_quota,
+  }));
+  const rows: GrantRow[] = (grantsRes.data ?? [])
+    .filter((g) => !g.clinics?.is_internal)
+    .map((g) => ({
+      id: g.id,
+      clinicId: g.clinic_id,
+      clinicName: g.clinics?.name ?? "—",
+      planName: g.plans?.name ?? "—",
+      quota: g.plans?.message_quota ?? 0,
+      used: g.messages_used_this_period,
+      start: g.current_period_start,
+      end: g.current_period_end,
+      note: g.grant_note,
+      grantedBy: g.profiles?.full_name || null,
+    }));
+  return { clinics, plans, rows };
+}
+
+/** Cupons, descontos da aba Vendas e o resultado de cada vendedor. */
+async function loadSales(supabase: Supabase) {
   const [limitsRes, couponsRes, discountsRes, plansRes, salesRes, teamRes] =
     await Promise.all([
       supabase.rpc("admin_seller_limits_get"),
@@ -150,42 +277,45 @@ async function Coupons() {
     process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://lumenzia.com.br"
   ).replace(/\/+$/, "");
 
+  return {
+    limits,
+    plans,
+    coupons,
+    discounts,
+    pendingCoupons,
+    pendingDiscounts,
+    otherCoupons,
+    otherDiscounts,
+    results,
+    appUrl,
+  };
+}
+
+function SalesSections({
+  sales,
+  me,
+  isOwner,
+}: {
+  sales: Awaited<ReturnType<typeof loadSales>>;
+  me: string;
+  isOwner: boolean;
+}) {
+  const {
+    limits,
+    plans,
+    coupons,
+    discounts,
+    otherCoupons,
+    otherDiscounts,
+    results,
+    appUrl,
+  } = sales;
   return (
-    <div className="grid gap-6">
-      {isOwner &&
-        (pendingCoupons.length > 0 || pendingDiscounts.length > 0) && (
-          <PanelCard
-            title="Esperando sua aprovação"
-            description="Pedidos acima da margem de quem pediu. Aprovar já aplica: o cupom passa a valer e o desconto vai para o Mercado Pago."
-          >
-            <div className="grid gap-6">
-              {pendingCoupons.length > 0 && (
-                <CouponList
-                  coupons={pendingCoupons}
-                  me={user.id}
-                  isOwner
-                  appUrl={appUrl}
-                  plans={plans}
-                />
-              )}
-              {pendingDiscounts.length > 0 && (
-                <DiscountList discounts={pendingDiscounts} isOwner />
-              )}
-            </div>
-          </PanelCard>
-        )}
-
-      <PanelCard
-        title="Criar cupom"
-        description="Cada cupom tem um link pronto para mandar: a clínica cria a conta com o cupom já aplicado. Quem cria o cupom fica como responsável e, quando a clínica paga, como quem vendeu."
-      >
-        <CouponForm plans={plans} limits={limits} />
-      </PanelCard>
-
+    <>
       <PanelCard title="Cupons">
         <CouponList
           coupons={isOwner ? otherCoupons : coupons}
-          me={user.id}
+          me={me}
           isOwner={isOwner}
           appUrl={appUrl}
           plans={plans}
@@ -251,6 +381,6 @@ async function Coupons() {
           </div>
         )}
       </PanelCard>
-    </div>
+    </>
   );
 }
