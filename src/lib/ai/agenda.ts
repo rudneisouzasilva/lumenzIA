@@ -13,6 +13,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { callClinicaExpertsAgenda } from "./clinica-experts-agenda";
 import { callGoogleAgenda } from "./google-agenda";
 import { nationalHolidayOn } from "./holidays";
+import { inRecess, recessReason, type Recess } from "./recess";
 import { bookingToolProperties } from "./patient-data";
 
 /**
@@ -749,7 +750,7 @@ type OpeningHours = {
   work_hours_start: string | null;
   work_hours_end: string | null;
   works_on_holidays: boolean;
-};
+} & Recess;
 
 /**
  * Por que o horário pedido não está livre: dia em que a clínica não abre, feriado, fora do
@@ -765,6 +766,7 @@ export function requestedSlotReason(
   const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(requested);
   if (!m) return null;
   const day = m[1];
+  if (inRecess(day, clinic)) return recessReason(clinic);
   const label = weekdayLabel(day) ?? day;
   const noon = new Date(`${day}T15:00:00Z`);
   const weekday = ((noon.getUTCDay() + 6) % 7) + 1;

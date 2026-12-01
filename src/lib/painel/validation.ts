@@ -69,6 +69,9 @@ export const pastConversationsSchema = z.object({
   pastConversations: optional(50000),
 });
 
+/** "2026-12-24", ou "" quando não informado. */
+const isoDay = z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Data inválida.");
+
 /** "08:30", ou "" quando não informado. */
 const time = z.string().regex(/^(\d{2}:\d{2})?$/, "Horário inválido.");
 
@@ -82,6 +85,11 @@ export const hoursSchema = z
     end: time,
     worksOnHolidays: z.boolean(),
     extraClosedDates: optional(2000),
+    /** Recesso: as duas datas ("AAAA-MM-DD") ou nenhuma. */
+    recessOn: z.boolean(),
+    recessStart: isoDay,
+    recessEnd: isoDay,
+    recessNote: optional(200),
   })
   .refine((v) => Boolean(v.start) === Boolean(v.end), {
     path: ["end"],
@@ -90,7 +98,31 @@ export const hoursSchema = z
   .refine((v) => !v.start || !v.end || v.end > v.start, {
     path: ["end"],
     message: "O fechamento precisa ser depois da abertura.",
-  });
+  })
+  .refine((v) => !v.recessOn || Boolean(v.recessStart), {
+    path: ["recessStart"],
+    message: "Informe o primeiro dia do recesso.",
+  })
+  .refine((v) => !v.recessOn || Boolean(v.recessEnd), {
+    path: ["recessEnd"],
+    message: "Informe o último dia do recesso.",
+  })
+  .refine(
+    (v) =>
+      !v.recessOn ||
+      !v.recessStart ||
+      !v.recessEnd ||
+      v.recessEnd >= v.recessStart,
+    { path: ["recessEnd"], message: "A volta precisa ser depois do início." },
+  )
+  .refine(
+    (v) =>
+      !v.recessOn ||
+      !v.recessStart ||
+      !v.recessEnd ||
+      Date.parse(v.recessEnd) - Date.parse(v.recessStart) <= 366 * 86_400_000,
+    { path: ["recessEnd"], message: "O recesso pode ter no máximo um ano." },
+  );
 
 export const profileSchema = z.object({
   fullName: z

@@ -586,6 +586,9 @@ export type Database = {
           created_at: string;
           evaluation_validity_days: number | null;
           extra_closed_dates: string;
+          recess_start: string | null;
+          recess_end: string | null;
+          recess_note: string;
           followup_abandoned_days: number | null;
           followup_concluded_days: number | null;
           followup_max_attempts: number;
@@ -641,6 +644,9 @@ export type Database = {
           created_at?: string;
           evaluation_validity_days?: number | null;
           extra_closed_dates?: string;
+          recess_start?: string | null;
+          recess_end?: string | null;
+          recess_note?: string;
           followup_abandoned_days?: number | null;
           followup_concluded_days?: number | null;
           followup_max_attempts?: number;
@@ -695,6 +701,9 @@ export type Database = {
           created_at?: string;
           evaluation_validity_days?: number | null;
           extra_closed_dates?: string;
+          recess_start?: string | null;
+          recess_end?: string | null;
+          recess_note?: string;
           followup_abandoned_days?: number | null;
           followup_concluded_days?: number | null;
           followup_max_attempts?: number;

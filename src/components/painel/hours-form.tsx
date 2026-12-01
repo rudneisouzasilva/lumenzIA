@@ -16,6 +16,13 @@ import { FieldError, SaveButton, TextareaField, useSave } from "./form-parts";
 
 export type Hours = z.infer<typeof hoursSchema>;
 
+/** Hoje em Brasília ("AAAA-MM-DD"). */
+function today() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+  }).format(new Date());
+}
+
 const DAYS = [
   { value: 1, short: "Seg", long: "segunda" },
   { value: 2, short: "Ter", long: "terça" },
@@ -40,10 +47,18 @@ export function HoursForm({
     defaultValues: initial,
   });
   const { pending, saved, save } = useSave(saveHours);
-  const [days, worksOnHolidays, extraClosedDates] = useWatch({
-    control: form.control,
-    name: ["workDays", "worksOnHolidays", "extraClosedDates"],
-  });
+  const [days, worksOnHolidays, extraClosedDates, recessOn, recessEnd] =
+    useWatch({
+      control: form.control,
+      name: [
+        "workDays",
+        "worksOnHolidays",
+        "extraClosedDates",
+        "recessOn",
+        "recessEnd",
+      ],
+    });
+  const recessOver = recessOn && Boolean(recessEnd) && recessEnd < today();
   const errors = form.formState.errors;
 
   const toggleDay = (day: number) => {
@@ -134,10 +149,76 @@ export function HoursForm({
         />
       </div>
 
+      <div className="grid gap-4 rounded-xl border p-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <Label htmlFor="recess">A clínica vai entrar de recesso</Label>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Férias coletivas, fim de ano… Nesse período a assistente não
+              oferece nem marca nenhum horário.
+            </p>
+          </div>
+          <Switch
+            id="recess"
+            checked={recessOn}
+            onCheckedChange={(v) =>
+              form.setValue("recessOn", v, { shouldDirty: true })
+            }
+          />
+        </div>
+        {recessOn && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="recessStart">Primeiro dia fechado</Label>
+                <Input
+                  id="recessStart"
+                  type="date"
+                  aria-invalid={errors.recessStart ? true : undefined}
+                  {...form.register("recessStart")}
+                />
+                <FieldError message={errors.recessStart?.message} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="recessEnd">Último dia fechado</Label>
+                <Input
+                  id="recessEnd"
+                  type="date"
+                  aria-invalid={errors.recessEnd ? true : undefined}
+                  {...form.register("recessEnd")}
+                />
+                <FieldError message={errors.recessEnd?.message} />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="recessNote">Motivo (opcional)</Label>
+              <Input
+                id="recessNote"
+                maxLength={200}
+                placeholder="Ex.: férias coletivas de fim de ano"
+                {...form.register("recessNote")}
+              />
+            </div>
+            <p
+              className={cn(
+                "rounded-lg p-3 text-sm",
+                recessOver
+                  ? "bg-destructive/10 text-destructive"
+                  : "bg-glow/10 text-foreground",
+              )}
+            >
+              {recessOver
+                ? "Este recesso já terminou. Atualize as datas para o próximo (ou desligue o recesso)."
+                : "Importante: as datas valem só para este recesso. Atualize a cada ano, ou sempre que mudar. Se já houver agendamentos nesse período, avisamos aqui para a equipe remarcar."}
+            </p>
+          </>
+        )}
+      </div>
+
       <TextareaField
         label="Outros dias fechados"
-        hint="Feriados da cidade, recesso, férias coletivas… Escreva do seu jeito."
-        placeholder="Ex.: 20/01 (padroeiro da cidade); recesso de 24/12 a 02/01."
+        hint="Feriados da cidade, datas específicas… Escreva do seu jeito. Para recesso ou férias coletivas, use o recesso acima."
+        placeholder="Ex.: 20/01 (padroeiro da cidade)."
         className="[&_textarea]:min-h-20"
         maxLength={2000}
         value={extraClosedDates}

@@ -14,6 +14,7 @@ import {
   type Integration,
 } from "./agenda";
 import { nationalHolidayOn } from "./holidays";
+import { inRecess } from "./recess";
 
 /**
  * As ações da agenda no modo "google": a clínica conectou as próprias contas e escolheu uma agenda
@@ -33,6 +34,8 @@ export type Clinic = {
   work_hours_start: string | null;
   work_hours_end: string | null;
   works_on_holidays: boolean;
+  recess_start?: string | null;
+  recess_end?: string | null;
 };
 
 const SLOT_STEP_MINUTES = 30;
@@ -62,7 +65,7 @@ async function loadTargets(integration: Integration) {
       admin
         .from("clinics")
         .select(
-          "work_days, work_hours_start, work_hours_end, works_on_holidays",
+          "work_days, work_hours_start, work_hours_end, works_on_holidays, recess_start, recess_end",
         )
         .eq("id", integration.clinic_id)
         .single()
@@ -274,6 +277,7 @@ function daySlots(day: string, clinic: Clinic, minutes: number) {
   const workDays = clinic.work_days.length ? clinic.work_days : DEFAULT_DAYS;
   if (!workDays.includes(weekday)) return [];
   if (!clinic.works_on_holidays && nationalHolidayOn(noon)) return [];
+  if (inRecess(day, clinic)) return [];
   const open = brasiliaToUtc(
     `${day}T${(clinic.work_hours_start ?? "09:00").slice(0, 5)}`,
   )!;
@@ -415,7 +419,7 @@ async function create(
   const minutes = durationFor(services, params.procedimento);
   if (!withinOpeningHours(start, minutes, loaded.clinic)) {
     return {
-      erro: "Este horário está fora do expediente da clínica (dia fechado, feriado ou fora do horário de atendimento). Consulte a disponibilidade e ofereça um dos horários livres.",
+      erro: "Este horário está fora do expediente da clínica (dia fechado, feriado, recesso ou fora do horário de atendimento). Consulte a disponibilidade e ofereça um dos horários livres.",
     };
   }
   const end = new Date(start.getTime() + minutes * 60_000);

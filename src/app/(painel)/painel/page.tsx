@@ -24,6 +24,7 @@ import { AssistantToggle } from "@/components/painel/assistant-toggle";
 import { AttendanceButtons } from "@/components/painel/attendance-buttons";
 import { PageHeader, PanelCard, PanelSkeleton } from "@/components/painel/page";
 import { PriceChangeNotice } from "@/components/painel/price-change-notice";
+import { RecessConflicts } from "@/components/painel/recess-conflicts";
 import { Button } from "@/components/ui/button";
 import { NAV_SECTIONS } from "@/components/painel/nav";
 import { areaForPath, canAccess, type Area } from "@/lib/painel/areas";
@@ -51,6 +52,9 @@ export default function OverviewPage({ searchParams }: PageProps<"/painel">) {
       </Suspense>
       <Suspense fallback={null}>
         <PriceChangeNotice />
+      </Suspense>
+      <Suspense fallback={null}>
+        <RecessConflicts link />
       </Suspense>
       <PageHeader
         icon={LayoutDashboard}

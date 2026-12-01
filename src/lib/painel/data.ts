@@ -25,7 +25,7 @@ export async function getClinicSettings() {
   const { data, error } = await supabase
     .from("clinics")
     .select(
-      "name, assistant_name, tone, business_info, past_conversations, behavior_rules, is_active, whatsapp_ai_active, instagram_ai_active, conversation_timeout_hours, work_days, work_hours_start, work_hours_end, works_on_holidays, extra_closed_dates, whatsapp_phone_number_id",
+      "name, assistant_name, tone, business_info, past_conversations, behavior_rules, is_active, whatsapp_ai_active, instagram_ai_active, conversation_timeout_hours, work_days, work_hours_start, work_hours_end, works_on_holidays, extra_closed_dates, recess_start, recess_end, recess_note, whatsapp_phone_number_id",
     )
     .eq("id", clinic.id)
     .single();
@@ -42,6 +42,46 @@ export async function getHours() {
     end: settings.work_hours_end?.slice(0, 5) ?? "",
     worksOnHolidays: settings.works_on_holidays,
     extraClosedDates: settings.extra_closed_dates,
+    recessOn: Boolean(settings.recess_start && settings.recess_end),
+    recessStart: settings.recess_start ?? "",
+    recessEnd: settings.recess_end ?? "",
+    recessNote: settings.recess_note,
+  };
+}
+
+/**
+ * Os agendamentos que já estavam marcados dentro do recesso (de hoje em diante): a clínica precisa
+ * remarcar. Só os que a LumenzIA conhece (feitos pela assistente ou na agenda do painel).
+ */
+export async function getRecessConflicts() {
+  const { supabase, clinic } = await getPanelContext();
+  const { data: settings } = await supabase
+    .from("clinics")
+    .select("recess_start, recess_end, recess_note")
+    .eq("id", clinic.id)
+    .single()
+    .throwOnError();
+  if (!settings.recess_start || !settings.recess_end) return null;
+  // Os dias são de Brasília (-03:00).
+  const from = new Date(
+    Math.max(Date.parse(`${settings.recess_start}T00:00:00-03:00`), Date.now()),
+  );
+  const to = new Date(`${settings.recess_end}T23:59:59-03:00`);
+  if (to.getTime() < Date.now()) return null;
+  const { data } = await supabase
+    .from("appointments")
+    .select("id, starts_at, patient_name, procedure_name, professional_name")
+    .eq("clinic_id", clinic.id)
+    .eq("status", "agendado")
+    .gte("starts_at", from.toISOString())
+    .lte("starts_at", to.toISOString())
+    .order("starts_at")
+    .limit(50)
+    .throwOnError();
+  return {
+    start: settings.recess_start,
+    end: settings.recess_end,
+    appointments: data,
   };
 }
 

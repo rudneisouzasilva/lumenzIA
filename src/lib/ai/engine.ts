@@ -31,6 +31,12 @@ import {
   FOLLOW_UP_TOOL,
   type FollowUpMode,
 } from "./follow-up";
+import {
+  afterRecessParams,
+  inRecess,
+  recessReason,
+  withoutRecess,
+} from "./recess";
 import { callGoogleAgenda } from "./google-agenda";
 import { callCloseTool, type ClosingMode } from "./closing";
 import { checkEvaluation } from "./evaluation";
@@ -131,7 +137,7 @@ export async function loadAssistantContext(
     supabase
       .from("clinics")
       .select(
-        "name, assistant_name, tone, business_info, past_conversations, behavior_rules, work_days, work_hours_start, work_hours_end, works_on_holidays, extra_closed_dates, require_evaluation, evaluation_validity_days, booking_fields, google_review_url",
+        "name, assistant_name, tone, business_info, past_conversations, behavior_rules, work_days, work_hours_start, work_hours_end, works_on_holidays, extra_closed_dates, recess_start, recess_end, recess_note, require_evaluation, evaluation_validity_days, booking_fields, google_review_url",
       )
       .eq("id", clinicId)
       .single()
@@ -635,6 +641,14 @@ export async function generateReply({
     } else if (!agenda) {
       result = { erro: "A agenda não está conectada nesta clínica." };
     } else if (
+      name === "criar_agendamento" &&
+      inRecess(args.data_hora, context.clinic)
+    ) {
+      // Recesso marcado no painel: não marca nada no período, seja qual for a agenda.
+      result = {
+        erro: `${recessReason(context.clinic)} Não marque nesse período: ofereça um horário depois do recesso.`,
+      };
+    } else if (
       name === "cancelar_agendamento" &&
       wantsReschedule(history) &&
       !toolCalls.some(
@@ -728,7 +742,10 @@ export async function generateReply({
         simulateAgenda(name, args);
     }
     if (name === "consultar_disponibilidade" && agenda && !result.erro) {
-      // O horário pedido não está livre: diz o motivo (dia fechado, fora do expediente, ocupado).
+      // Nada do recesso entra na lista (o Clínica Experts e outros sistemas não sabem dele).
+      result = withoutRecess(result, context.clinic);
+      // O horário pedido não está livre: diz o motivo (dia fechado, recesso, fora do expediente,
+      // ocupado).
       result = explainRequestedSlot(result, args, context.clinic);
       // Pedido que não serve: só os 4 horários mais perto dele (a lista inteira confundia).
       if (
@@ -744,9 +761,15 @@ export async function generateReply({
         };
       }
       // E se o dia pedido não tem vaga nenhuma, já traz a semana seguinte, perto do horário pedido.
+      // Se o período pedido cai no recesso, a semana seguinte é a da volta.
       const free = result.horarios_livres;
+      const afterRecess =
+        Array.isArray(free) && !free.length && record
+          ? afterRecessParams(args, context.clinic)
+          : null;
       const next =
-        Array.isArray(free) && !free.length ? nextWeekParams(args) : null;
+        afterRecess ??
+        (Array.isArray(free) && !free.length ? nextWeekParams(args) : null);
       if (next) {
         const more = await runTool(name, next, false);
         if (
@@ -759,8 +782,14 @@ export async function generateReply({
               more.horarios_livres as { data_hora?: unknown }[],
               String(result.horario_pedido ?? `${next.data_inicio}T12:00`),
             ),
-            aviso:
-              "Não há vaga no dia pedido. Estes são os próximos horários livres, perto do horário pedido.",
+            aviso: afterRecess
+              ? `${recessReason(context.clinic)} Estes são os primeiros horários livres depois do recesso.`
+              : "Não há vaga no dia pedido. Estes são os próximos horários livres, perto do horário pedido.",
+          };
+        } else if (afterRecess) {
+          result = {
+            ...result,
+            aviso: `${recessReason(context.clinic)} Ofereça uma data depois do recesso.`,
           };
         }
       }

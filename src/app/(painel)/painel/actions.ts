@@ -205,6 +205,9 @@ export async function saveHours(input: unknown): Promise<FormResult> {
       work_hours_end: v.end || null,
       works_on_holidays: v.worksOnHolidays,
       extra_closed_dates: v.extraClosedDates,
+      recess_start: v.recessOn ? v.recessStart : null,
+      recess_end: v.recessOn ? v.recessEnd : null,
+      recess_note: v.recessOn ? v.recessNote : "",
     })
     .eq("id", ctx.clinic.id);
   if (error) return saveError("horários", error.message);

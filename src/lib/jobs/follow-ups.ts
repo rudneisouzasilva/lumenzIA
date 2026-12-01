@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { nationalHolidayOn } from "@/lib/ai/holidays";
+import { inRecess } from "@/lib/ai/recess";
 import {
   pickActiveSubscription,
   type SubscriptionRow,
@@ -39,6 +40,8 @@ type Clinic = {
   work_hours_start: string | null;
   work_hours_end: string | null;
   works_on_holidays: boolean;
+  recess_start?: string | null;
+  recess_end?: string | null;
   conversation_timeout_hours: number | null;
 };
 
@@ -70,9 +73,13 @@ function brasiliaClock(now: Date) {
   return { weekday, time: `${parts.hour}:${parts.minute}` };
 }
 
-/** A retomada só sai no expediente da clínica, fora dos feriados em que ela fecha. */
+/** A retomada só sai no expediente da clínica, fora dos feriados em que ela fecha e do recesso. */
 export function inSendWindow(clinic: Clinic, now = new Date()) {
   if (!clinic.works_on_holidays && nationalHolidayOn(now)) return false;
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+  }).format(now);
+  if (inRecess(today, clinic)) return false;
   const { weekday, time } = brasiliaClock(now);
   const days = clinic.work_days.length ? clinic.work_days : DEFAULT_DAYS;
   if (!days.includes(weekday)) return false;
@@ -91,7 +98,7 @@ async function prepareClinic(
     admin
       .from("clinics")
       .select(
-        "name, assistant_name, work_days, work_hours_start, work_hours_end, works_on_holidays, conversation_timeout_hours",
+        "name, assistant_name, work_days, work_hours_start, work_hours_end, works_on_holidays, recess_start, recess_end, conversation_timeout_hours",
       )
       .eq("id", clinicId)
       .single()

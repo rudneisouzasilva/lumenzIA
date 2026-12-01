@@ -5,6 +5,7 @@ import {
 } from "@/lib/booking-fields";
 
 import { nationalHolidayOn } from "./holidays";
+import { inRecess, recessAhead, recessReason } from "./recess";
 
 /** O que a clínica configurou no painel e a IA usa para responder. */
 export type AssistantContext = {
@@ -20,6 +21,10 @@ export type AssistantContext = {
     work_hours_end: string | null;
     works_on_holidays: boolean;
     extra_closed_dates: string;
+    /** Recesso marcado em Horários ("AAAA-MM-DD"); null quando não tem. */
+    recess_start?: string | null;
+    recess_end?: string | null;
+    recess_note?: string;
     require_evaluation: boolean;
     evaluation_validity_days: number | null;
     /** Os dados pedidos no agendamento (veja lib/booking-fields). */
@@ -230,7 +235,10 @@ function photoEntries(images: AssistantContext["images"]) {
  * erram "amanhã, quarta-feira" com frequência). Dias fechados vêm marcados.
  */
 export function calendarSection(
-  clinic: Pick<AssistantContext["clinic"], "work_days" | "works_on_holidays">,
+  clinic: Pick<
+    AssistantContext["clinic"],
+    "work_days" | "works_on_holidays" | "recess_start" | "recess_end"
+  >,
   now: Date,
 ) {
   const lines = [
@@ -254,7 +262,9 @@ export function calendarSection(
     if (i === 1) notes.push("amanhã");
     if (i === 2) notes.push("depois de amanhã");
     const holiday = nationalHolidayOn(day);
-    if (holiday) {
+    if (inRecess(iso, clinic)) {
+      notes.push("recesso, clínica fechada");
+    } else if (holiday) {
       notes.push(
         clinic.works_on_holidays
           ? `feriado: ${holiday}`
@@ -619,6 +629,14 @@ export function buildSystemPrompt(
   if (holiday && !clinic.works_on_holidays) {
     situation.push(
       `- Hoje é feriado nacional (${holiday}): a equipe não está disponível hoje.`,
+    );
+  }
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+  }).format(now);
+  if (recessAhead(clinic, today)) {
+    situation.push(
+      `- RECESSO: ${recessReason(clinic)} Não ofereça nem marque horário nesse período (nem "talvez"); se a pessoa pedir uma data do recesso, explique e ofereça datas depois dele.${inRecess(today, clinic) ? " Hoje a clínica está de recesso: a equipe não está disponível." : ""}`,
     );
   }
   if (agendaEnabled && professionalAsked && professionals.length > 1) {
