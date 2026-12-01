@@ -39,6 +39,8 @@ import {
   looksCut,
   parseReply,
   professionalAlreadyAsked,
+  unverifiedTimes,
+  wantsReschedule,
   type AssistantContext,
 } from "./prompt";
 import { fixWeekdays } from "./weekday-guard";
@@ -52,7 +54,11 @@ import {
 
 export { AiError };
 
-const MAX_TOOL_ROUNDS = 4;
+const MAX_TOOL_ROUNDS = 5;
+
+/** Vai para a IA (a pessoa não vê) quando ela cita um horário sem ter consultado a agenda. */
+const CHECK_AGENDA_NOTE =
+  "(Aviso automático do sistema, a pessoa NÃO vê esta mensagem e não a escreveu.) A sua resposta citou horário sem consultar a agenda. Chame consultar_disponibilidade agora para o dia em questão e escreva de novo a resposta para a última mensagem da pessoa, citando só horários que a ferramenta devolver (ou o horário de funcionamento da clínica).";
 /**
  * Tempo total para uma resposta (todas as rodadas e novas tentativas). Os webhooks rodam no
  * máximo 60 segundos: o que sobra garante que, se a IA travar, o paciente recebe o aviso de que a
@@ -535,7 +541,7 @@ async function withoutKnownPhone(
 
 /**
  * Gera a resposta da assistente. `history` termina com a mensagem do paciente. Resolve as
- * chamadas de ferramenta (agenda e retorno combinado, até 4 rodadas) antes do texto final.
+ * chamadas de ferramenta (agenda e retorno combinado, até 5 rodadas) antes do texto final.
  * `previousSummaries` são os resumos das últimas conversas com a mesma pessoa.
  */
 export async function generateReply({
@@ -579,10 +585,13 @@ export async function generateReply({
     previousSummaries,
     channel,
     phoneKnown: !(agenda?.kind === "live" && agenda.contactPhone === null),
-    professionalAsked: professionalAlreadyAsked(
-      context.professionals.map((p) => p.name),
-      history,
-    ),
+    // Ao remarcar vale o profissional do agendamento existente, não a prioridade da clínica.
+    professionalAsked:
+      !wantsReschedule(history) &&
+      professionalAlreadyAsked(
+        context.professionals.map((p) => p.name),
+        history,
+      ),
   });
   const tools: ToolDeclaration[] = [
     ...(agenda ? agendaTools(fields) : []),
@@ -596,6 +605,178 @@ export async function generateReply({
 
   const toolCalls: ToolCall[] = [];
   let raw = "";
+  /** Executa uma ferramenta (agenda ou retorno combinado) e guarda a chamada em toolCalls. */
+  const runTool = async (
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<AgendaResult> => {
+    let result: AgendaResult;
+    const otherBlock = agenda ? otherPersonBlock(agenda, name, args) : null;
+    if (name === FOLLOW_UP_TOOL.name) {
+      result = followUp
+        ? await callFollowUpTool(followUp, args)
+        : { erro: "Ferramenta indisponível." };
+    } else if (!agenda) {
+      result = { erro: "A agenda não está conectada nesta clínica." };
+    } else if (
+      name === "cancelar_agendamento" &&
+      wantsReschedule(history) &&
+      !toolCalls.some(
+        (c) => c.name === "criar_agendamento" && c.result.ok === true,
+      )
+    ) {
+      // Remarcar: o antigo só sai depois que o novo foi marcado, para a pessoa nunca ficar sem
+      // horário (a IA às vezes cancelava e depois não conseguia marcar o novo).
+      result = {
+        erro: "Para remarcar, não cancele: chame remarcar_agendamento com o agendamento_id antigo e o novo data_hora (que a pessoa confirmou). Ele marca o novo e só então cancela o antigo. Se a pessoa ainda não confirmou o novo horário, pergunte antes.",
+      };
+    } else if (otherBlock) {
+      result = otherBlock;
+    } else if (agenda.kind === "live" && agenda.contactPhone === null) {
+      // Instagram, sem o WhatsApp da pessoa: só dá para ver horários e agendar informando o número.
+      result = await withoutKnownPhone(
+        agenda,
+        context,
+        fields,
+        known,
+        name,
+        args,
+      );
+    } else if (agenda.kind === "live") {
+      // Consultar e cancelar valem só para o próprio contato, seja qual for o número pedido.
+      if (
+        !args.telefone ||
+        name === "consultar_agendamentos" ||
+        name === "cancelar_agendamento"
+      ) {
+        args.telefone = agenda.contactPhone;
+      }
+      // Agendamento marcado nesta conversa (ou numa anterior deste contato) para outro número,
+      // como o da mãe: cancelar usa o número dele.
+      const linked =
+        name === "cancelar_agendamento" || name === "consultar_agendamentos"
+          ? await linkedAppointments(agenda.contactId)
+          : [];
+      const match = linked.find((a) =>
+        sameAppointmentId(a.id, args.agendamento_id),
+      );
+      if (name === "cancelar_agendamento" && match) {
+        args.telefone = match.telefone;
+      }
+      result =
+        patientDataBlock(fields, known, agenda, name, args) ??
+        (await evaluationBlock(
+          agenda.integration.clinic_id,
+          context,
+          name,
+          args,
+        )) ??
+        (await callAgenda(
+          agenda.integration,
+          context.services,
+          name,
+          args,
+          agenda.conversationId,
+        ));
+      if (name === "consultar_agendamentos") {
+        result = withLinked(result, linked);
+      }
+    } else if (
+      agenda.realGoogle &&
+      agenda.integration?.enabled &&
+      agenda.integration.mode === "google" &&
+      REAL_TEST_ACTIONS.has(name)
+    ) {
+      result =
+        patientDataBlock(fields, known, agenda, name, args) ??
+        (await callGoogleAgenda(
+          agenda.integration,
+          context.services,
+          name,
+          args,
+          { test: true },
+        ));
+    } else if (
+      name === "consultar_disponibilidade" &&
+      agenda.integration?.enabled
+    ) {
+      result = await callAgenda(
+        agenda.integration,
+        context.services,
+        name,
+        args,
+      );
+    } else {
+      result =
+        patientDataBlock(fields, known, agenda, name, args) ??
+        simulateAgenda(name, args);
+    }
+    result = withWeekdays(result);
+    toolCalls.push({ name, args, result });
+    return result;
+  };
+
+  /**
+   * Remarcar de uma vez: marca o novo horário com os dados do agendamento antigo e só cancela o
+   * antigo se o novo der certo. Antes a IA chamava criar e cancelar separados e às vezes esquecia
+   * um dos dois (a pessoa ficava sem horário ou com dois).
+   */
+  const reschedule = async (
+    args: Record<string, unknown>,
+  ): Promise<AgendaResult> => {
+    if (!agenda) return { erro: "A agenda não está conectada nesta clínica." };
+    const listed = await runTool("consultar_agendamentos", {});
+    const items = Array.isArray(listed.agendamentos)
+      ? (listed.agendamentos as Record<string, unknown>[])
+      : [];
+    const old = items.find((a) => sameAppointmentId(a.id, args.agendamento_id));
+    if (!old) {
+      return {
+        erro: "Agendamento não encontrado. Use o agendamento_id de um destes (confirme com a pessoa qual é).",
+        agendamentos: items,
+      };
+    }
+    const pick = (key: string) => {
+      const v = args[key] ?? old[key];
+      return v === undefined || v === null || v === "" ? undefined : v;
+    };
+    const created = await runTool(
+      "criar_agendamento",
+      Object.fromEntries(
+        Object.entries({
+          ...args,
+          agendamento_id: undefined,
+          nome_paciente: pick("nome_paciente"),
+          procedimento: pick("procedimento"),
+          profissional: pick("profissional"),
+          ...(agenda.kind === "live" &&
+          old.telefone &&
+          agenda.contactPhone &&
+          !samePhone(old.telefone, agenda.contactPhone)
+            ? { telefone: old.telefone, para_outra_pessoa: true }
+            : {}),
+        }).filter(([, v]) => v !== undefined),
+      ),
+    );
+    if (created.ok !== true) return created;
+    const cancelled = await runTool("cancelar_agendamento", {
+      agendamento_id: old.id,
+      ...(old.profissional ? { profissional: old.profissional } : {}),
+    });
+    return cancelled.ok === true
+      ? {
+          ...created,
+          remarcado: true,
+          horario_antigo_cancelado: old.data_hora ?? true,
+        }
+      : {
+          ...created,
+          aviso:
+            "O novo horário foi marcado, mas o antigo não pôde ser cancelado agora. Diga que a equipe vai cancelar o antigo e escreva [[ESCALAR]].",
+        };
+  };
+
+  let agendaNudged = false;
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const response = await chat({
       system,
@@ -607,106 +788,41 @@ export async function generateReply({
     });
     if (!response.calls.length || !tools.length) {
       raw = response.text;
+      // Citou um horário (sugerido, livre ou ocupado) sem olhar a agenda nesta resposta: pede uma
+      // vez que consulte e responda de novo. Assim a IA não oferece horário que a agenda recusa.
+      const checked = toolCalls.some(
+        (c) =>
+          c.name === "consultar_disponibilidade" ||
+          (c.name === "criar_agendamento" && c.result.ok === true),
+      );
+      const unverified =
+        agenda && !agendaNudged && raw && !checked
+          ? unverifiedTimes(raw, history, context.clinic)
+          : [];
+      if (unverified.length && round < MAX_TOOL_ROUNDS - 1) {
+        agendaNudged = true;
+        console.warn(
+          `[ia] horário sem consultar a agenda: ${unverified.join(", ")}`,
+        );
+        messages.push(
+          { role: "model", text: raw },
+          { role: "user", text: CHECK_AGENDA_NOTE },
+        );
+        raw = "";
+        continue;
+      }
       break;
     }
 
     messages.push(response.message);
     const results: { id?: string; name: string; response: AgendaResult }[] = [];
     for (const call of response.calls) {
-      const name = call.name;
       const args = { ...call.args };
-      let result: AgendaResult;
-      const otherBlock = agenda ? otherPersonBlock(agenda, name, args) : null;
-      if (name === FOLLOW_UP_TOOL.name) {
-        result = followUp
-          ? await callFollowUpTool(followUp, args)
-          : { erro: "Ferramenta indisponível." };
-      } else if (!agenda) {
-        result = { erro: "A agenda não está conectada nesta clínica." };
-      } else if (otherBlock) {
-        result = otherBlock;
-      } else if (agenda.kind === "live" && agenda.contactPhone === null) {
-        // Instagram, sem o WhatsApp da pessoa: só dá para ver horários e agendar informando o número.
-        result = await withoutKnownPhone(
-          agenda,
-          context,
-          fields,
-          known,
-          name,
-          args,
-        );
-      } else if (agenda.kind === "live") {
-        // Consultar e cancelar valem só para o próprio contato, seja qual for o número pedido.
-        if (
-          !args.telefone ||
-          name === "consultar_agendamentos" ||
-          name === "cancelar_agendamento"
-        ) {
-          args.telefone = agenda.contactPhone;
-        }
-        // Agendamento marcado nesta conversa (ou numa anterior deste contato) para outro número,
-        // como o da mãe: cancelar usa o número dele.
-        const linked =
-          name === "cancelar_agendamento" || name === "consultar_agendamentos"
-            ? await linkedAppointments(agenda.contactId)
-            : [];
-        const match = linked.find((a) =>
-          sameAppointmentId(a.id, args.agendamento_id),
-        );
-        if (name === "cancelar_agendamento" && match) {
-          args.telefone = match.telefone;
-        }
-        result =
-          patientDataBlock(fields, known, agenda, name, args) ??
-          (await evaluationBlock(
-            agenda.integration.clinic_id,
-            context,
-            name,
-            args,
-          )) ??
-          (await callAgenda(
-            agenda.integration,
-            context.services,
-            name,
-            args,
-            agenda.conversationId,
-          ));
-        if (name === "consultar_agendamentos") {
-          result = withLinked(result, linked);
-        }
-      } else if (
-        agenda.realGoogle &&
-        agenda.integration?.enabled &&
-        agenda.integration.mode === "google" &&
-        REAL_TEST_ACTIONS.has(name)
-      ) {
-        result =
-          patientDataBlock(fields, known, agenda, name, args) ??
-          (await callGoogleAgenda(
-            agenda.integration,
-            context.services,
-            name,
-            args,
-            { test: true },
-          ));
-      } else if (
-        name === "consultar_disponibilidade" &&
-        agenda.integration?.enabled
-      ) {
-        result = await callAgenda(
-          agenda.integration,
-          context.services,
-          name,
-          args,
-        );
-      } else {
-        result =
-          patientDataBlock(fields, known, agenda, name, args) ??
-          simulateAgenda(name, args);
-      }
-      result = withWeekdays(result);
-      toolCalls.push({ name, args, result });
-      results.push({ id: call.id, name, response: result });
+      const result =
+        call.name === "remarcar_agendamento"
+          ? withWeekdays(await reschedule(args))
+          : await runTool(call.name, args);
+      results.push({ id: call.id, name: call.name, response: result });
     }
     messages.push({ role: "tool", results });
   }
@@ -767,6 +883,13 @@ export function bookingConfirmation(calls: ToolCall[]) {
   const who = String(
     booked.result.profissional || booked.args.profissional || "",
   );
+  // Remarcação (o antigo foi cancelado depois do novo): diz que foi remarcado.
+  const moved = calls
+    .slice(calls.indexOf(booked) + 1)
+    .some((c) => c.name === "cancelar_agendamento" && c.result.ok === true);
+  if (moved) {
+    return `Pronto! Seu horário foi remarcado para ${day}, às ${time}${who ? ` com ${who}` : ""}, e o anterior foi cancelado. Se precisar de algo, é só me chamar.`;
+  }
   return `Pronto! Seu horário ficou marcado para ${day}, às ${time}${who ? ` com ${who}` : ""}. Se precisar de algo, é só me chamar.`;
 }
 

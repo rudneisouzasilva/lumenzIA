@@ -186,13 +186,39 @@ const AGENDA_TOOLS = [
       required: ["agendamento_id"],
     },
   },
+  {
+    name: "remarcar_agendamento",
+    description:
+      "Remarca um agendamento existente para um novo horário, de uma vez: marca o novo (com o mesmo procedimento, profissional e pessoa) e só se der certo cancela o antigo. Use SEMPRE que a pessoa pedir para remarcar, em vez de criar e cancelar separados, depois de consultar a disponibilidade e de a pessoa confirmar o novo horário.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        agendamento_id: {
+          type: "string",
+          description:
+            "O id do agendamento antigo (de consultar_agendamentos).",
+        },
+        data_hora: {
+          type: "string",
+          description: "Novo horário, formato AAAA-MM-DDTHH:mm.",
+        },
+        profissional: {
+          type: "string",
+          description:
+            "Só se a pessoa pediu para mudar de profissional: o nome exato do novo. Omita para manter o mesmo.",
+        },
+        observacoes: { type: "string" },
+      },
+      required: ["agendamento_id", "data_hora"],
+    },
+  },
 ];
 
 /** As ferramentas de agenda, com os dados que esta clínica pede em "criar_agendamento". */
 export function agendaTools(fields: BookingFields) {
   const extra = bookingToolProperties(fields);
   return AGENDA_TOOLS.map((tool) =>
-    tool.name === "criar_agendamento"
+    tool.name === "criar_agendamento" || tool.name === "remarcar_agendamento"
       ? {
           ...tool,
           parametersJsonSchema: {

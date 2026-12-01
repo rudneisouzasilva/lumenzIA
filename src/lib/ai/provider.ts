@@ -474,6 +474,12 @@ async function compatRequest(
   }
   const payload = JSON.stringify({
     ...cfg.preset.extra,
+    // Raciocínio do gpt-oss (low | medium | high): mais alto segue melhor os passos da agenda,
+    // mas demora e gasta mais. Vazio = o padrão do provedor.
+    ...(env("AI_REASONING_EFFORT") &&
+    "reasoning_effort" in (cfg.preset.extra ?? {})
+      ? { reasoning_effort: env("AI_REASONING_EFFORT") }
+      : {}),
     ...body,
     model: cfg.model,
     // Modelos com raciocínio gastam parte do limite pensando; só o que é usado é cobrado.

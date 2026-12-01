@@ -16,7 +16,7 @@ export default function FaqsPage() {
       <PageHeader
         icon={MessageCircleQuestion}
         title="Perguntas frequentes"
-        description="As dúvidas que mais chegam no WhatsApp e no Instagram e como a clínica responde. A assistente usa estas respostas primeiro."
+        description="As dúvidas que mais chegam no WhatsApp e no Instagram e como a clínica responde. A assistente usa estas respostas primeiro, mas as Regras de comportamento (em Assistente) valem acima delas: se uma resposta daqui contradizer uma regra, a assistente segue a regra."
       />
       <Suspense fallback={<PanelSkeleton />}>
         <Items />

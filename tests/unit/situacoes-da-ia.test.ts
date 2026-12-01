@@ -5,7 +5,10 @@ import {
   looksBroken,
   parseReply,
   professionalAlreadyAsked,
+  timesIn,
+  unverifiedTimes,
   waitsForAnswer,
+  wantsReschedule,
 } from "@/lib/ai/prompt";
 import { fixWeekdays } from "@/lib/ai/weekday-guard";
 import { withinOpeningHours } from "@/lib/ai/google-agenda";
@@ -157,5 +160,79 @@ describe("caracteres invisíveis do gpt-oss", () => {
   });
   it("mantém emojis compostos", () => {
     expect(parseReply("Oi! 👩‍⚕️", []).text).toBe("Oi! 👩‍⚕️");
+  });
+});
+
+describe("horário só depois de consultar a agenda", () => {
+  const clinic = { work_hours_start: "08:00:00", work_hours_end: "20:00:00" };
+  it("lê os horários do texto", () => {
+    expect(timesIn("Temos 15:00, às 16h ou 9h30. Dura 1h.")).toEqual([
+      "15:00",
+      "16:00",
+      "09:30",
+    ]);
+  });
+  it("aponta horário novo, mas não o já mostrado nem o expediente", () => {
+    expect(unverifiedTimes("Que tal terça às 18h?", [], clinic)).toEqual([
+      "18:00",
+    ]);
+    expect(
+      unverifiedTimes(
+        "Funcionamos das 08:00 às 20:00. Confirmo às 15:00?",
+        [{ role: "model", text: "Temos 13:00 ou 15:00." }],
+        clinic,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("remarcar", () => {
+  it("reconhece o pedido de remarcar, mas não o de cancelar", () => {
+    expect(
+      wantsReschedule([{ role: "user", text: "preciso remarcar meu horário" }]),
+    ).toBe(true);
+    expect(
+      wantsReschedule([
+        { role: "user", text: "quero cancelar, depois eu remarco" },
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe("resposta quebrada: casos reais", () => {
+  it("pega a fileira de espaços e deixa passar lista de horários", () => {
+    expect(looksBroken("Seu                             ?  ? ?")).toBe(true);
+    expect(
+      looksBroken(
+        "Temos horários disponíveis na sexta-feira: 09:00, 10:00, 12:00, 13:00, 15:00, 16:00, 18:00 ou 19:00. Qual prefere?",
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("confirmação pronta de remarcação", () => {
+  it("diz que remarcou quando o antigo foi cancelado depois do novo", async () => {
+    const { bookingConfirmation } = await import("@/lib/ai/engine");
+    expect(
+      bookingConfirmation([
+        {
+          name: "criar_agendamento",
+          args: { data_hora: "2026-12-05T09:00" },
+          result: {
+            ok: true,
+            data_hora: "2026-12-05T09:00",
+            profissional: "Dra Ana",
+          },
+        },
+        { name: "cancelar_agendamento", args: {}, result: { ok: true } },
+      ]),
+    ).toContain("remarcado para sábado, 05/12, às 09:00 com Dra Ana");
+  });
+  it("pega frase solta com espaços e reticências", () => {
+    expect(
+      looksBroken(
+        "Seu concreto conclusão de agendamento foi -      …     ... \\",
+      ),
+    ).toBe(true);
   });
 });

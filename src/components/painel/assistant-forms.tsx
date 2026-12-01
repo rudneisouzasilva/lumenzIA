@@ -287,7 +287,7 @@ export function RulesForm({ initial }: FormProps<Rules>) {
     >
       <TextareaField
         label="Regras de comportamento"
-        hint="O que a assistente sempre ou nunca deve fazer. Uma regra por linha funciona bem."
+        hint="O que a assistente sempre ou nunca deve fazer. Uma regra por linha funciona bem. As regras valem acima das perguntas frequentes e do Sobre a clínica: se uma resposta disser outra coisa, a assistente segue a regra."
         placeholder={
           "Nunca dar diagnóstico.\nSempre oferecer a avaliação gratuita.\nNão passar valores de botox: convidar para avaliação."
         }
