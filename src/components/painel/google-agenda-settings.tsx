@@ -131,7 +131,7 @@ export function GoogleAgendaSettings({
 
       <PanelCard
         title="Contas do Google"
-        description="Pode conectar mais de uma conta, e cada conta pode ter várias agendas. A LumenzIA só vê os horários e cria ou cancela os agendamentos que a assistente marcar."
+        description="Pode conectar mais de uma conta, e cada conta pode ter várias agendas. A LumenzIA vê os horários livres e as consultas de pacientes das agendas escolhidas, e cria ou cancela as consultas que a assistente marcar. Detalhes na Política de Privacidade (lumenzia.com.br/privacidade#google)."
       >
         {accounts.length > 0 && (
           <ul className="mb-4 divide-y rounded-xl border">

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { aiProviderLabel } from "@/lib/ai/provider";
+
+import { GoogleUserData } from "./google-user-data";
 import { site, whatsappLink } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -20,7 +22,7 @@ export default function PrivacyPage() {
         Política de Privacidade
       </h1>
       <p className="!mt-3 text-sm">
-        Última atualização: 10 de novembro de 2026
+        Última atualização: 1º de dezembro de 2026
       </p>
 
       <p>
@@ -179,26 +181,21 @@ export default function PrivacyPage() {
         </li>
       </ul>
       <p>
-        <strong>Google Agenda:</strong> quando a clínica conecta uma conta do
-        Google, a LumenzIA acessa apenas a lista de agendas, os horários
-        ocupados e os eventos que a assistente cria, consulta ou cancela, só
-        para agendar os pacientes da clínica. Esses dados não são usados para
-        publicidade, não são vendidos e não são usados para treinar modelos de
-        IA. O uso e a transferência de informações recebidas das APIs do Google
-        seguem a{" "}
-        <a href="https://developers.google.com/terms/api-services-user-data-policy">
-          Política de Dados do Usuário dos Serviços de API do Google
+        O tratamento dos dados da conta do Google conectada pela clínica está
+        descrito em detalhes na{" "}
+        <a href="#google" className="text-primary underline underline-offset-4">
+          seção 6
         </a>
-        , incluindo os requisitos de Uso Limitado. A clínica pode desconectar a
-        conta a qualquer momento no painel ou nas configurações da conta do
-        Google.
+        .
       </p>
       <p>
         Alguns desses prestadores podem tratar dados fora do Brasil. Nesses
         casos, adotamos as salvaguardas previstas nos artigos 33 a 36 da LGPD.
       </p>
 
-      <h2>6. Por quanto tempo guardamos</h2>
+      <GoogleUserData />
+
+      <h2>7. Por quanto tempo guardamos</h2>
       <p>
         Mantemos os dados da conta enquanto ela estiver ativa. As conversas com
         pacientes (mensagens e resumos) são apagadas automaticamente 2 anos
@@ -212,7 +209,7 @@ export default function PrivacyPage() {
         sem nome nem telefone, é apagado depois de 13 meses.
       </p>
 
-      <h2>7. Seus direitos</h2>
+      <h2>8. Seus direitos</h2>
       <p>
         Nos termos do art. 18 da LGPD, você pode solicitar confirmação de
         tratamento, acesso, correção, anonimização, portabilidade, eliminação de
@@ -240,7 +237,7 @@ export default function PrivacyPage() {
         .
       </p>
 
-      <h2>8. Segurança</h2>
+      <h2>9. Segurança</h2>
       <p>
         Adotamos medidas técnicas como conexão criptografada (HTTPS), senhas com
         hash, tokens de acesso guardados em cofre criptografado, isolamento dos
@@ -250,26 +247,26 @@ export default function PrivacyPage() {
         a ANPD conforme a lei.
       </p>
 
-      <h2>9. Cookies</h2>
+      <h2>10. Cookies</h2>
       <p>
         Usamos apenas cookies essenciais de sessão, necessários para manter você
         conectado, e guardamos no seu navegador a preferência de tema claro ou
         escuro. Não usamos cookies de publicidade.
       </p>
 
-      <h2>10. Crianças e adolescentes</h2>
+      <h2>11. Crianças e adolescentes</h2>
       <p>
         O serviço é destinado a empresas e profissionais maiores de 18 anos e
         não é direcionado a menores.
       </p>
 
-      <h2>11. Alterações</h2>
+      <h2>12. Alterações</h2>
       <p>
         Podemos atualizar esta política. A data da última atualização aparece no
         topo desta página.
       </p>
 
-      <h2>12. Contato</h2>
+      <h2>13. Contato</h2>
       <p>
         Dúvidas sobre privacidade:{" "}
         <a

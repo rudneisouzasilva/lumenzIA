@@ -19,6 +19,8 @@ import {
   type TestReply,
 } from "@/app/(painel)/painel/testar/actions";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 import { PanelCard } from "./page";
@@ -78,17 +80,21 @@ export function TestChat({
   assistantName,
   clinicName,
   agendaConnected,
+  googleAgenda = false,
   initialUsage,
 }: {
   assistantName: string;
   clinicName: string;
   agendaConnected: boolean;
+  /** A agenda ligada é o Google Agenda: dá para marcar de verdade no teste. */
+  googleAgenda?: boolean;
   /** Mensagens de teste usadas neste mês e o limite da clínica. */
   initialUsage: { used: number; limit: number };
 }) {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [usage, setUsage] = useState(initialUsage);
   const [input, setInput] = useState("");
+  const [realGoogle, setRealGoogle] = useState(false);
   const [pending, startTransition] = useTransition();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -123,7 +129,12 @@ export function TestChat({
     setInput("");
 
     startTransition(async () => {
-      const result = await testAssistant({ message, history, sentImageIds });
+      const result = await testAssistant({
+        message,
+        history,
+        sentImageIds,
+        realGoogle: googleAgenda && realGoogle,
+      });
       if (!result.ok) {
         toast.error(result.error);
         // devolve a mensagem para a caixa, para tentar de novo
@@ -360,9 +371,30 @@ export function TestChat({
         <PanelCard title="Agenda">
           <p className="text-sm text-muted-foreground">
             {agendaConnected
-              ? "A agenda está conectada. Os horários livres que a assistente oferece aqui são os reais da agenda. Marcar, remarcar e cancelar são só simulados: nada muda na agenda de verdade."
+              ? googleAgenda && realGoogle
+                ? "A agenda está conectada. Os horários livres são os reais, e marcar, buscar e cancelar acontecem de verdade no Google Agenda, como eventos de teste."
+                : "A agenda está conectada. Os horários livres que a assistente oferece aqui são os reais da agenda. Marcar, remarcar e cancelar são só simulados: nada muda na agenda de verdade."
               : "A agenda ainda não está ligada, então a assistente não consulta horários. Conecte e ligue a agenda na tela Agenda."}
           </p>
+          {googleAgenda && (
+            <div className="mt-4 rounded-xl border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="real-google" className="text-sm font-medium">
+                  Marcar de verdade no Google Agenda
+                </Label>
+                <Switch
+                  id="real-google"
+                  checked={realGoogle}
+                  onCheckedChange={setRealGoogle}
+                />
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Ligado, o teste cria e cancela eventos na agenda real, com
+                [TESTE] no título. Eles não geram lembrete, e o teste só cancela
+                eventos de teste.
+              </p>
+            </div>
+          )}
         </PanelCard>
       </div>
     </div>
@@ -390,7 +422,9 @@ function ToolCalls({ calls }: { calls: Reply["toolCalls"] }) {
             <p className="flex items-center gap-1.5 font-medium">
               <Icon className="size-3.5 shrink-0" />
               {tool.label}
-              <span className="font-normal opacity-70">(simulado)</span>
+              <span className="font-normal opacity-70">
+                {call.real ? "(no Google Agenda)" : "(simulado)"}
+              </span>
             </p>
             {details && <p className="mt-0.5 opacity-80">{details}</p>}
           </div>

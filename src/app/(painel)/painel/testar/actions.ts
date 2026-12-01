@@ -19,6 +19,8 @@ const testSchema = z.object({
     )
     .max(40),
   sentImageIds: z.array(z.uuid()).max(50),
+  /** Marcar, buscar e cancelar de verdade no Google Agenda (eventos de teste). */
+  realGoogle: z.boolean().optional(),
 });
 
 export type TestReply =
@@ -26,7 +28,12 @@ export type TestReply =
       ok: true;
       reply: string;
       images: { id: string; url: string; description: string; kind: string }[];
-      toolCalls: { name: string; args: Record<string, unknown> }[];
+      toolCalls: {
+        name: string;
+        args: Record<string, unknown>;
+        /** Feito de verdade na agenda (não simulado). */
+        real: boolean;
+      }[];
       needsHuman: boolean;
       /** Mensagens de teste usadas neste mês e o limite da clínica. */
       testsUsed: number;
@@ -47,7 +54,7 @@ export async function testAssistant(input: unknown): Promise<TestReply> {
   const ctx = await getActionContext("testar");
   if ("error" in ctx) return { ok: false, error: ctx.error };
 
-  const { message, history, sentImageIds } = parsed.data;
+  const { message, history, sentImageIds, realGoogle } = parsed.data;
 
   // Limite por clínica (a equipe LumenzIA muda no admin). Conta a mensagem antes de chamar a
   // IA; null = o limite do mês já tinha acabado.
@@ -91,7 +98,9 @@ export async function testAssistant(input: unknown): Promise<TestReply> {
       context,
       history: [...history.slice(-20), { role: "user", text: message }],
       sentImageIds,
-      agenda: integration?.enabled ? { kind: "simulate", integration } : null,
+      agenda: integration?.enabled
+        ? { kind: "simulate", integration, realGoogle: Boolean(realGoogle) }
+        : null,
       followUp: { kind: "simulate" },
       closing: { kind: "simulate" },
     });
@@ -104,7 +113,14 @@ export async function testAssistant(input: unknown): Promise<TestReply> {
         description: img.description,
         kind: img.kind ?? "foto",
       })),
-      toolCalls: out.toolCalls.map(({ name, args }) => ({ name, args })),
+      toolCalls: out.toolCalls.map(({ name, args }) => ({
+        name,
+        args,
+        real:
+          Boolean(realGoogle) &&
+          integration?.mode === "google" &&
+          name !== "agendar_retorno",
+      })),
       needsHuman: out.needsHuman,
       testsUsed: used,
       testsLimit: limit,
