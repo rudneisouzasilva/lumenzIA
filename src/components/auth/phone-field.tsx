@@ -13,7 +13,7 @@ import {
 } from "@/lib/phone-countries";
 import { cn } from "@/lib/utils";
 
-/** (13) 99737-9065 enquanto a pessoa digita um número do Brasil. */
+/** (11) 99999-9999 enquanto a pessoa digita um número do Brasil. */
 export function maskBrPhone(value: string) {
   const d = value.replace(/\D/g, "").slice(0, 11);
   if (d.length <= 2) return d.length ? `(${d}` : "";
