@@ -1,8 +1,8 @@
 /** Dados fixos do site (contato, navegação). */
 export const site = {
   name: "LumenzIA",
-  whatsappNumber: "5513997379065",
-  whatsappLabel: "(13) 99737-9065",
+  whatsappNumber: "5513991419489",
+  whatsappLabel: "(13) 99141-9489",
   /** Recebe pedidos de privacidade e de exclusão de dados (encaminhado para o Gmail pelo ImprovMX). */
   privacyEmail: "privacidade@lumenzia.com.br",
   /**
