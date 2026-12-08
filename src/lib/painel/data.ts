@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isoDateInBrasilia } from "@/lib/format";
 import { publicImageUrl } from "@/lib/storage";
 import type { TemplatePurpose } from "@/lib/whatsapp/template-pack";
 
@@ -43,6 +44,51 @@ export async function getHours() {
     worksOnHolidays: settings.works_on_holidays,
     extraClosedDates: settings.extra_closed_dates,
   };
+}
+
+/** Os dias e períodos em que a clínica fecha (Horários), do mais próximo ao mais distante. */
+export async function getClosures() {
+  const { supabase, clinic } = await getPanelContext();
+  const { data } = await supabase
+    .from("clinic_closures")
+    .select("id, starts_on, ends_on, note")
+    .eq("clinic_id", clinic.id)
+    .order("starts_on")
+    .throwOnError();
+  return data;
+}
+
+/**
+ * Os agendamentos que já estavam marcados num fechamento (de agora em diante): a clínica precisa
+ * remarcar. Só os que a LumenzIA conhece (feitos pela assistente ou na agenda do painel).
+ */
+export async function getClosureConflicts() {
+  const { supabase, clinic } = await getPanelContext();
+  const today = isoDateInBrasilia();
+  const closures = (await getClosures()).filter((c) => c.ends_on >= today);
+  if (!closures.length) return [];
+  const from = new Date(
+    Math.max(Date.parse(`${closures[0].starts_on}T00:00:00-03:00`), Date.now()),
+  );
+  const to = new Date(
+    `${closures.reduce((m, c) => (c.ends_on > m ? c.ends_on : m), today)}T23:59:59-03:00`,
+  );
+  const { data } = await supabase
+    .from("appointments")
+    .select("id, starts_at, patient_name, procedure_name, professional_name")
+    .eq("clinic_id", clinic.id)
+    .eq("status", "agendado")
+    .gte("starts_at", from.toISOString())
+    .lte("starts_at", to.toISOString())
+    .order("starts_at")
+    .limit(200)
+    .throwOnError();
+  return data
+    .filter((a) => {
+      const day = isoDateInBrasilia(new Date(a.starts_at));
+      return closures.some((c) => day >= c.starts_on && day <= c.ends_on);
+    })
+    .slice(0, 50);
 }
 
 /** O que a caixa de entrada precisa (a tela Conversas e a janela flutuante do chat). */

@@ -69,6 +69,9 @@ export const pastConversationsSchema = z.object({
   pastConversations: optional(50000),
 });
 
+/** "2026-12-24", ou "" quando não informado. */
+const isoDay = z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Data inválida.");
+
 /** "08:30", ou "" quando não informado. */
 const time = z.string().regex(/^(\d{2}:\d{2})?$/, "Horário inválido.");
 
@@ -234,3 +237,20 @@ export const imageDescriptionSchema = z.object({
     .max(60, "Use no máximo 60 caracteres no nome do álbum.")
     .default(""),
 });
+
+/** Um dia ou período em que a clínica fecha. Sem a data final, vale só o primeiro dia. */
+export const closureSchema = z
+  .object({
+    start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe o primeiro dia."),
+    end: isoDay,
+    note: optional(200),
+  })
+  .refine((v) => !v.end || v.end >= v.start, {
+    path: ["end"],
+    message: "O último dia precisa ser depois do primeiro.",
+  })
+  .refine(
+    (v) =>
+      !v.end || Date.parse(v.end) - Date.parse(v.start) <= 366 * 86_400_000,
+    { path: ["end"], message: "O período pode ter no máximo um ano." },
+  );

@@ -397,6 +397,42 @@ export type Database = {
           },
         ];
       };
+      clinic_closures: {
+        Row: {
+          clinic_id: string;
+          created_at: string;
+          ends_on: string;
+          id: string;
+          note: string;
+          starts_on: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          clinic_id: string;
+          created_at?: string;
+          ends_on: string;
+          id?: string;
+          note?: string;
+          starts_on: string;
+        };
+        Update: {
+          clinic_id?: string;
+          created_at?: string;
+          ends_on?: string;
+          id?: string;
+          note?: string;
+          starts_on?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "clinic_closures_clinic_id_fkey";
+            columns: ["clinic_id"];
+            isOneToOne: false;
+            referencedRelation: "clinics";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       clinic_links: {
         Row: {
           clinic_id: string;
